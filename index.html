@@ -555,8 +555,9 @@ async function loadKind(kind){
   return (p.items||[]).map((r,i)=>{const o=Object.assign({kind,tags:[]},r);o.title=o.title||'（未命名）';o.ord=i;return o});
 }
 function save(){try{localStorage.setItem('lib.items',JSON.stringify(items))}catch(e){}}
+let lastLoad=0;
 async function loadAll(){
-  loading=!items.length;render();
+  lastLoad=Date.now();loading=!items.length;render();
   const kinds=Object.keys(KINDS);
   const res=await Promise.allSettled(kinds.map(loadKind));
   const errs=[];
@@ -880,7 +881,10 @@ function coachEnd(){$('coach').hidden=true;try{localStorage.setItem('lib.coach4'
 $('cNext').onclick=()=>cs<STEPS.length-1?coachShow(cs+1):coachEnd();$('cSkip').onclick=coachEnd;
 window.__coach=()=>coachShow(0);
 const pauseChk=()=>document.body.classList.toggle('paused',document.hidden||$('sheet').classList.contains('on'));
-document.addEventListener('visibilitychange',pauseChk);new MutationObserver(pauseChk).observe($('sheet'),{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',pauseChk);
+// 主畫面 App 切回來時 iOS 不會重開頁面：離開超過 30 秒就重抓清單（看詳細頁、新增中、換封面中先不動）
+const reloadOnReturn=()=>{if(document.hidden||!mcp||finding||Date.now()-lastLoad<30000)return;if($('sheet').classList.contains('on')||items.some(i=>String(i.id).startsWith('tmp')))return;loadAll().catch(()=>{})};
+document.addEventListener('visibilitychange',reloadOnReturn);window.addEventListener('pageshow',e=>{if(e.persisted)reloadOnReturn()});new MutationObserver(pauseChk).observe($('sheet'),{attributes:true,attributeFilter:['class']});
 (()=>{let f=0,t0=0,slow=0;const tick=t=>{if(!t0)t0=t;else{if(t-t0>34)slow++;t0=t}if(++f<90&&!document.hidden)requestAnimationFrame(tick);else if(slow>25)document.body.classList.add('lite')};setTimeout(()=>requestAnimationFrame(tick),1500)})();
 (()=>{
   if(!API){loading=false;render();$('msg').innerHTML='<div class="err"><b>尚未設定伺服器網址</b><p>請在 config.js 填入 Cloudflare Worker 的網址。</p></div>';return}
