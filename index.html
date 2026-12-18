@@ -27,6 +27,7 @@ button{cursor:pointer;border:0;background:none}
 </style>
 </head>
 <body>
+<div class="abg" id="abg" aria-hidden="true"><i></i><i></i></div>
 
 <style>
 header{position:sticky;top:0;z-index:20;background:var(--bar);backdrop-filter:saturate(160%) blur(20px);-webkit-backdrop-filter:saturate(160%) blur(20px);padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
@@ -160,7 +161,7 @@ main{position:relative;z-index:1;max-width:1100px;margin:auto;padding:10px 0 cal
   <div id="empty"></div>
   <div class="stage" id="stage" aria-label="作品卡片，左右滑動切換，點中間的卡片翻面，按「放大」可以自由轉動卡片"></div>
   <div class="info" id="info"></div>
-  <div class="scrw" id="scrw"><div class="scrh"><span id="pos"></span></div><div class="scr" id="scr" role="slider" aria-label="快速捲軸，按住拖曳跳到任何一張"><b></b></div></div>
+  <div class="scrw" id="scrw"><span class="scrn" id="scrC"></span><div class="scrh"><span id="pos"></span></div><div class="scr" id="scr" role="slider" aria-label="快速捲軸，按住拖曳跳到任何一張"><b></b></div><span class="scrn t" id="scrT"></span></div>
 </main>
 
 <style>
@@ -392,12 +393,12 @@ drama:"<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' fill='none
 movie:"<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' fill='none' stroke='white' stroke-width='1.2'><rect x='7' y='10' width='30' height='24' rx='1'/><path d='M7 15h30M7 29h30M12 10v5M18 10v5M24 10v5M30 10v5M12 29v5M18 29v5M24 29v5M30 29v5'/></svg>"};
 const patUrl=k=>`url(data:image/svg+xml,${encodeURIComponent(PAT[k]).replace(/'/g,'%27')})`;
 function artBg(it){const [hu,s]=KB[it.kind],h=hash(it.title),a=(hu+(h%24)-12+360)%360,l=16+h%8;return `linear-gradient(${155+h%30}deg,hsl(${a} ${s}% ${l+12}%),hsl(${(a+18)%360} ${s-8}% ${l}%) 70%,hsl(${a} 30% 9%))`}
-const COL={};
+const COL={},BLR={};
 function sampleCol(it){
-  if(COL[it.id]||!IMG[it.id])return;const im=new Image();
+  if((COL[it.id]&&BLR[it.id])||!IMG[it.id])return;const im=new Image();
   im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.drawImage(im,0,0,12,12);const d=x.getImageData(0,0,12,12).data;let r=0,g=0,b=0,w=0;
     for(let i=0;i<d.length;i+=4){const mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]),wt=(mx-mn)+8;r+=d[i]*wt;g+=d[i+1]*wt;b+=d[i+2]*wt;w+=wt}
-    COL[it.id]=[r/w,g/w,b/w].map(v=>Math.round(Math.min(255,v*1.15))).join(',');const c0=L[ci()];if(c0&&c0.id===it.id)glow()}catch(e){}};
+    COL[it.id]=[r/w,g/w,b/w].map(v=>Math.round(Math.min(255,v*1.15))).join(',');try{const c2=document.createElement('canvas');c2.width=20;c2.height=28;c2.getContext('2d').drawImage(im,0,0,20,28);BLR[it.id]=c2.toDataURL('image/jpeg',.8)}catch(e){}const c0=L[ci()];if(c0&&c0.id===it.id)glow()}catch(e){}};
   im.src=IMG[it.id];
 }
 function cover(it){
@@ -467,7 +468,10 @@ function go(i,anim=true){
   if(!L.length)return;pos=Math.max(0,Math.min(L.length-1,i));IDX[tab+'|'+filter]=pos;
   layout(anim);info();scrubMark();glow();if(!imgRun)loadImgs();
 }
-function glow(){const it=L[ci()];if(!it)return;const r=rar(it)[0];document.body.style.setProperty('--glow',want(it)?'rgba(120,140,170,.12)':COL[it.id]?`rgba(${COL[it.id]},.3)`:r==='holo'?'rgba(215,185,255,.22)':r==='silver'?'rgba(170,200,240,.2)':'rgba(215,156,112,.16)')}
+let bgKey='',bgOn=0;
+function setBg(it){if(IMG[it.id]&&!BLR[it.id])sampleCol(it);const v=BLR[it.id]?`url(${BLR[it.id]})`:`linear-gradient(160deg,${KS[it.kind]},#1b1b20 75%)`;if(v===bgKey)return;bgKey=v;const ls=$('abg').children;bgOn^=1;ls[bgOn].style.backgroundImage=v;ls[bgOn].classList.add('on');ls[bgOn^1].classList.remove('on');
+  if(COL[it.id])$('scr').style.setProperty('--ac',COL[it.id]);else $('scr').style.removeProperty('--ac')}
+function glow(){const it=L[ci()];if(!it)return;clearTimeout(glow._t);glow._t=setTimeout(()=>{const c=L[ci()];if(c)setBg(c)},drag?250:60)}
 const ICH='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
 const ICE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
 const ICP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
@@ -475,7 +479,8 @@ const ICZ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 function info(){
   const it=L[ci()],el=$('info');
   if(!it){el.innerHTML='';el._h='';return}
-  const h=`<div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div>
+  const [r0,rl0]=rar(it),k0=KINDS[it.kind];
+  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,it.year,it.author,k0.stL[it.status],it.wy&&it.wy+' 看'].filter(Boolean).join(' · '))}</p></div>${it.rate>=4?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div>
 <div class="rl">${it.rate?`${rar(it)[1]}卡 · 再點同一顆星可清除`:'點星星評分，四星以上會升級卡片'}</div>
 <div class="acts"><button data-a3="detail">${ICE}編輯</button><button class="${it.fav?'on':''}" data-a3="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已推薦':'推薦'}</button><button data-a3="note">${ICP}心得</button><button data-a3="zoom">${ICZ}放大</button></div>`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
@@ -494,7 +499,7 @@ function setRate(it,n){
 function doFlip(tc,it){if(SP.el===tc&&(SP.spin||SP.base))return;backThumb(tc,it);tc.classList.add('flipping');tc.classList.toggle('flipped');clearTimeout(tc._ft);tc._ft=setTimeout(()=>tc.classList.remove('flipping'),700);if(tc.classList.contains('flipped')&&mcp&&it&&NOTES[it.id]===undefined)loadNote(it)}
 function scrub(){$('scrw').hidden=L.length<2;scrubMark()}
 let scrOn=false;
-function scrubMark(){const s=$('scr'),c=ci();s.style.setProperty('--p',L.length>1?c/(L.length-1):0);$('pos').textContent=L.length?`${c+1} / ${L.length}`:'';s.setAttribute('aria-valuenow',c+1);s.setAttribute('aria-valuemax',L.length)}
+function scrubMark(){const s=$('scr'),c=ci();s.style.setProperty('--p',L.length>1?c/(L.length-1):0);$('pos').textContent=L.length?`${c+1} / ${L.length}`:'';$('scrC').textContent=L.length?c+1:'';$('scrT').textContent=L.length||'';s.setAttribute('aria-valuenow',c+1);s.setAttribute('aria-valuemax',L.length)}
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const SP={el:null,raf:0};
 const INS={on:false,el:null,it:null,d:null};
@@ -919,5 +924,132 @@ document.addEventListener('visibilitychange',reloadOnReturn);window.addEventList
 })();
 }
 </script>
+<style id="themeC">
+/* ═══ C：Apple 毛玻璃風 ═══ 背景＝目前這張封面的模糊色；卡片無金屬框、大圓角；資訊與導覽都是毛玻璃 */
+:root{--bg:#121216;--ink:#fff;--sub:rgba(255,255,255,.66);--line:rgba(255,255,255,.14);--card:rgba(255,255,255,.1);--card2:rgba(255,255,255,.16);--bar:rgba(28,28,32,.5);
+ --silver:#fff;--serif:-apple-system,"SF Pro Display","PingFang TC",system-ui,sans-serif;--latin:-apple-system,"SF Pro Display","PingFang TC",system-ui,sans-serif;--acc:#ff6b8b;--blue:#fff}
+body::before{display:none}
+.abg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#1b1b20}
+.abg i{position:absolute;inset:-90px;background-size:cover;background-position:center;filter:blur(36px) saturate(1.5) brightness(.82);opacity:0;transition:opacity .7s ease}
+.abg i.on{opacity:1}
+.abg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.08) 35%,rgba(0,0,0,.18) 65%,rgba(0,0,0,.55))}
+header{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tt small{font-size:11px;letter-spacing:2.5px;color:rgba(255,255,255,.6);font-weight:600}
+.top h1{font-size:34px;font-weight:800;letter-spacing:-.5px}
+.ib{border:0;background:rgba(255,255,255,.16);width:40px;height:40px}
+.ib svg{width:19px;height:19px}
+.flt select{border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:600;min-height:34px}
+.flt select.on{background:#fff;color:#111}
+.flt select.on+svg{color:#111}
+/* 卡片 */
+.face{padding:0;border-radius:22px;background:#222;box-shadow:0 22px 44px rgba(0,0,0,.42)}
+.center .face{box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.in{border-radius:22px;box-shadow:none}
+.rim{border-radius:22px;background:rgba(18,18,22,.92)}
+.holo,.silver,.bronze{--edge:rgba(18,18,22,.92)}
+.tc:has(.art img) .th,.tc:has(.art img) .bot{display:none}
+.th,.bot{text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.th b{font-family:var(--serif);font-weight:800;letter-spacing:0}
+.stamp{top:14px;right:14px;transform:none;border:0;border-radius:99px;background:rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-weight:600;font-size:12px;padding:4px 10px}
+.un .front .art{filter:saturate(.35) brightness(.8)}
+.ah{opacity:calc(.12 + var(--gl,.35) * .3)}
+.silver .ah::before,.bronze .ah::before{background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%)}
+.holo .ah{mix-blend-mode:soft-light;opacity:calc(.25 + var(--gl,.35) * .4)}
+.stage::after{opacity:.6}
+/* 背面 */
+.back .in{background:linear-gradient(180deg,rgba(52,52,60,.97),rgba(30,30,36,.98));padding:14px;gap:10px}
+.bpat{display:none}
+.bh{border:0;padding:0}
+.bh small{font-size:11px;letter-spacing:2px;font-weight:600;color:rgba(255,255,255,.5)}
+.bcv{border-radius:12px;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.back h3{font-weight:800;font-size:17px}
+.bm{color:rgba(255,255,255,.6)}
+.bstar{text-shadow:none;color:#fff}.bstar i{color:rgba(255,255,255,.2)}
+.brk{background:rgba(255,255,255,.16);color:#fff;font-weight:600;box-shadow:none}
+.holo .brk{background:linear-gradient(120deg,#ffd6ef,#c8ecff,#fff2c9);color:#222}
+.silver .brk{background:#fff;color:#222}
+.bst{background:rgba(255,255,255,.1);border-radius:11px;padding:2px}
+.bst button{color:rgba(255,255,255,.8);border-radius:9px}
+.bst .on{background:#fff;color:#111}
+.bn{font-family:var(--serif);background:rgba(0,0,0,.22);box-shadow:none;border-radius:14px;color:rgba(255,255,255,.85)}
+.bn::before{display:none}
+.bk{border:0;background:rgba(255,255,255,.14);border-radius:12px;color:#fff;font-weight:600}
+.bmk{color:rgba(255,255,255,.45);letter-spacing:1px}
+/* 卡片下方的毛玻璃資訊面板 */
+.info{margin:2px 18px 0;padding:14px 16px 12px;border-radius:24px;text-align:start;background:rgba(255,255,255,.13);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3),0 10px 30px rgba(0,0,0,.18)}
+.info:empty{display:none}
+.ih{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ih h2{margin:0;font-size:21px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ih p{margin:3px 0 0;font-size:13px;color:rgba(255,255,255,.7)}
+.ih .rk{flex:none;margin-top:3px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:rgba(255,255,255,.16)}
+.ih .rk.holo{background:linear-gradient(120deg,#ffd6ef,#c8ecff,#fff2c9);color:#222}.ih .rk.silver{background:#fff;color:#222}
+.rate{justify-content:flex-start;gap:2px;margin:8px 0 0 -6px}
+.rate button{width:40px;height:40px;font-size:27px;color:rgba(255,255,255,.22)}
+.rate button.on{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.45)}
+.rl{display:none}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.acts button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:0;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:600}
+.acts svg{width:20px;height:20px}
+.acts .on{background:#fff;color:#e8456b}
+.lite .info{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(40,40,46,.7)}
+/* 快速捲軸：iOS 控制中心式膠囊，按住會變粗，填色跟著封面色 */
+.scrw{display:flex;align-items:center;gap:12px;padding:16px 26px 0}
+.scrh{display:contents}
+.scrn{flex:none;min-width:28px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.85);text-align:center}
+.scrn.t{color:rgba(255,255,255,.45)}
+.scr{flex:1;height:34px}
+.scr::before,.scr::after{height:8px;margin-top:-4px;border-radius:8px;transition:height .2s cubic-bezier(.2,.8,.2,1),margin .2s cubic-bezier(.2,.8,.2,1)}
+.scr::before{background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);
+ -webkit-mask:linear-gradient(90deg,#000 0 0);background-image:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.28) calc(10% - 1px) 10%)}
+.scr::after{min-width:8px;background:linear-gradient(90deg,rgba(var(--ac,255,255,255),.55),#fff);box-shadow:0 0 14px rgba(var(--ac,255,255,255),.55)}
+.scr b{width:20px;height:20px;margin:-10px 0 0 -10px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35),0 0 0 3px rgba(var(--ac,255,255,255),.35)}
+.scr.drag::before,.scr.drag::after{height:20px;margin-top:-10px;border-radius:12px}
+.scr.drag b{width:28px;height:28px;margin:-14px 0 0 -14px}
+#pos{display:none}
+/* 底部導覽：浮動毛玻璃膠囊 */
+nav{left:14px;right:14px;bottom:calc(8px + env(safe-area-inset-bottom));border:0;border-radius:30px;padding:5px;background:rgba(30,30,36,.5);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22),0 12px 30px rgba(0,0,0,.3)}
+nav button{border-radius:25px;font-size:11px;font-weight:600;color:rgba(255,255,255,.6);min-height:52px}
+nav button[aria-current=page]{background:rgba(255,255,255,.18);color:#fff}
+nav button[aria-current=page] svg{filter:none}
+.lite nav{background:rgba(30,30,36,.88)}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.toast{background:rgba(40,40,46,.92);border:0;border-radius:16px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+/* 詳細頁與對話框 */
+.sheet{background:rgba(0,0,0,.4)}
+.pan{background:rgba(30,30,36,.94);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:0;border-radius:28px 28px 0 0}
+.pan::before{display:none}
+.grab{background:rgba(255,255,255,.3)}
+.sh,.dinfo h2{font-weight:800}
+.dinfo small{letter-spacing:2px;font-weight:600;color:rgba(255,255,255,.5)}
+.mc{padding:0;border-radius:14px;background:none;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.mci,.mc .art{border-radius:14px;box-shadow:none}
+.rb{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.row,.ostats div{background:rgba(255,255,255,.08);border-radius:18px}
+.nrow{background:rgba(255,255,255,.08);box-shadow:none}
+.seg{background:rgba(255,255,255,.1);border-radius:11px}
+.seg button{color:rgba(255,255,255,.8)}
+.seg button[aria-pressed=true]{background:#fff;color:#111}
+.stars button{color:rgba(255,255,255,.2)}.stars button.on{color:#fff;text-shadow:none}
+.fav{border:0;background:rgba(255,255,255,.1);color:#ff6b8b}.fav[aria-pressed=true]{background:#fff;color:#e8456b}
+.btn{background:#fff;color:#111;border-radius:14px}
+.btn2{background:rgba(255,255,255,.14);border-radius:14px}
+.fld input,.fld select,.sbox,.nt+div textarea{border:0;background:rgba(255,255,255,.1)}
+.cv{border-radius:12px}
+.og .it .cv,.og .it.silver .cv,.og .it.holo .cv{outline:0}
+.og .it.holo .cv{box-shadow:0 0 0 2px rgba(255,255,255,.9),0 6px 16px rgba(0,0,0,.35)}
+.og .it.silver .cv{box-shadow:0 0 0 1.5px rgba(255,255,255,.5),0 6px 16px rgba(0,0,0,.35)}
+.coach,.pick{background:rgba(0,0,0,.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.cbox,.pk{background:rgba(40,40,46,.94);border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.pk small{letter-spacing:2px;color:rgba(255,255,255,.5);font-weight:600}
+.pkimg{border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.cc{background:#fff;padding:0;border-radius:12px}.cc i{border-radius:12px;background:linear-gradient(160deg,#6b7a99,#2b2b33)}
+.cdots i{background:rgba(255,255,255,.25)}.cdots i.on{background:#fff}
+.insp{background:rgba(0,0,0,.55);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.ix{background:rgba(255,255,255,.16)}
+.ld i{border-radius:22px;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.14),rgba(255,255,255,.06));background-size:200% 100%}
+.err{background:rgba(255,255,255,.1);border-left:0;border-radius:18px}
+.row>span em,.dinfo .zh,.hint,.ihint,.leg,.it small,.bh small{color:rgba(255,255,255,.5)}
+.lnk{color:#fff}
+</style>
 </body>
 </html>
