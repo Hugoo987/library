@@ -537,8 +537,9 @@ function commit(kind,B,label,focus,extra){
   toast(lb+(ups.length>1?`｜同步 ${ups.length} 部中…`:'｜同步中…'),60000);
   SQ=SQ.then(async()=>{
     try{for(let i=0;i<ups.length;i+=20)await api('/api/scores',{updates:ups.slice(i,i+20)});toast(lb+'，已同步到 Notion',3500)}
+    // 失敗時可能已存了一部分：先復原本機，再從 Notion 重新載入，讓畫面跟 Notion 一致
     catch(e){snap.forEach(([x,s0,r0])=>{x.score=s0;x.rate=r0});save();render();if(rkOpen())rankings();
-      toast('同步失敗，已復原（可能有部分已存進 Notion，請重新載入確認）：'+errText(e)[0],6000)}
+      toast('同步失敗：'+errText(e)[0]+'，正在從 Notion 重新載入…',6000);loadAll().then(()=>{if(rkOpen())rankings()}).catch(()=>{})}
   });
 }
 let SQ=Promise.resolve();
