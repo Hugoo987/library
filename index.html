@@ -324,7 +324,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mcp=null,items=[],tab='book',filter='all',sort='def',loading=true;
 const IMG={};
-const IMGERR={};
+const IMGERR={},IMGREF={};
+function dropImg(id){delete IMG[id];delete IMGREF[id];delete COL[id];delete BLR[id]}
 const CT={};
 let migRun=false;function migBar(){}
 
@@ -356,6 +357,8 @@ $('lgF').onsubmit=async e=>{
 };
 
 let NOIMG={};try{NOIMG=JSON.parse(localStorage.getItem('lib.noimg')||'{}')}catch(e){}
+// 「沒有封面」記 2 天就過期，之後在 Notion 補了圖也抓得到；舊格式（字串）視為過期
+const noImg=it=>{const n=NOIMG[it.id];return !!(n&&typeof n==='object'&&n.v===(it.poster||'')&&Date.now()-n.t<2*864e5)};
 const saveNoImg=()=>{try{localStorage.setItem('lib.noimg',JSON.stringify(NOIMG))}catch(e){}};
 const DBH={db:null};
 function idb(){return new Promise(res=>{try{const r=indexedDB.open('lib-cards',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(DBH.db=r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -371,12 +374,12 @@ const blobUrl=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>r
 let cacheReady=Promise.resolve();
 async function getImg(it){
   if(IMG[it.id]||it.id.startsWith('tmp'))return;
-  const v=it.poster||'';if(NOIMG[it.id]===v)return;
+  const v=it.poster||'';if(noImg(it))return;
   const r=await api('/api/cover/'+it.id+'?v='+encodeURIComponent(v),null,true);
-  if(r.status===404){NOIMG[it.id]=v;saveNoImg();return}
+  if(r.status===404){NOIMG[it.id]={v,t:Date.now()};saveNoImg();return}
   const bl=await r.blob();
   if(!/^image\/(png|jpe?g|gif|webp)$/.test(bl.type)){IMGERR[it.id]='format:'+(bl.type||'none');return}
-  const sm=await shrinkBlob(bl);IMG[it.id]=sm;delete IMGERR[it.id];idbPut(it.id,{ref:v,d:sm});paint(it);
+  const sm=await shrinkBlob(bl);IMG[it.id]=sm;IMGREF[it.id]=v;delete IMGERR[it.id];idbPut(it.id,{ref:v,d:sm});paint(it);
 }
 function backThumb(el,it){const b=el&&it&&el.querySelector('.bcv');if(b&&!b.style.background)b.style.background=cvBg(it)}
 const cvBg=it=>IMG[it.id]?`url(${IMG[it.id]}) center/cover`:artBg(it);
@@ -574,7 +577,7 @@ let imgRun=false;
 const STOP=['unauthorized','network','notion_unauthorized'];
 async function loadImgs(){
   if(imgRun||!mcp)return;imgRun=true;await cacheReady;
-  const q=items.filter(i=>!i.id.startsWith('tmp')&&!IMG[i.id]&&NOIMG[i.id]!==(i.poster||''));
+  const q=items.filter(i=>!i.id.startsWith('tmp')&&!IMG[i.id]&&!IMGERR[i.id]&&!noImg(i));
   const pr=it=>{const i=L.indexOf(it);return i<0?1e4+(it.kind===tab?0:1e3):Math.abs(i-ci())};
   const work=async()=>{while(q.length){while(drag||scrOn)await new Promise(r=>setTimeout(r,200));q.sort((a,b)=>pr(a)-pr(b));const it=q.shift();try{await getImg(it)}catch(e){IMGERR[it.id]=(e&&e.code)||'error';if(e&&STOP.includes(e.code))q.length=0}}};
   await Promise.all([work(),work()]);imgRun=false;
@@ -594,6 +597,8 @@ async function loadAll(){
   const errs=[];
   res.forEach((r,i)=>{if(r.status==='fulfilled'){items=items.filter(x=>x.kind!==kinds[i]).concat(r.value)}else errs.push(r.reason)});
   loading=false;
+  for(const it of items)if(IMG[it.id]&&IMGREF[it.id]!==undefined&&IMGREF[it.id]!==(it.poster||''))dropImg(it.id); // 封面在別處換過
+  for(const k in IMGERR)delete IMGERR[k];   // 重新載入時再試一次之前失敗的封面
   if(errs.length){if(!errs.every(e=>e&&e.code==='unauthorized'))showErr(errs[0],true)}else $('msg').innerHTML='';
   save();render();loadImgs();
 }
@@ -647,9 +652,10 @@ function render(){
 function toggleFav(it){const o=it.fav;it.fav=!o;write(it,{Favorite:it.fav},()=>it.fav=o,it.fav?'已加入推薦':'已取消推薦')}
 function overview(){
   cur=null;
-  const cnt=s=>items.filter(i=>KINDS[i.kind].stL[i.status]===s).length;
+  const base=tab==='fav'?items.filter(i=>i.fav):items.filter(i=>i.kind===tab);
+  const cnt=s=>base.filter(i=>KINDS[i.kind].stL[i.status]===s).length;
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">總覽</h2><p class="shs">${esc(tab==='fav'?'推薦':KINDS[tab].n)}${filter!=='all'?'（篩選中）':''}共 ${L.length} 張卡，點一張就跳過去。</p>
-<div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${items.filter(i=>i.fav).length}</b><span>推薦</span></div></div>
+<div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${base.filter(i=>i.fav).length}</b><span>推薦</span></div></div>
 <div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 五星</span><span><i style="background:#c9d1da"></i>稀有 · 四星</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
 <div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
 }
@@ -704,8 +710,8 @@ function pickDone(v){if(!pickRes)return;$('pick').hidden=true;$('pkI').removeAtt
 $('pkI').onerror=()=>{if(pickRes&&$('pkI').getAttribute('src'))pickDone('next')};
 async function applyCover(it,url){
   const r=await api('/api/cover-set',{id:it.id,url});
-  it.poster=r.poster;delete IMG[it.id];delete NOIMG[it.id];delete IMGERR[it.id];delete COL[it.id];save();
-  await getImg(it);refresh(it);
+  it.poster=r.poster;dropImg(it.id);delete NOIMG[it.id];delete IMGERR[it.id];saveNoImg();save();
+  await getImg(it);refresh(it);bgKey='';glow();
 }
 async function findCover(it){
   const skip=SKIPS[it.id]||(SKIPS[it.id]=[]);
@@ -714,7 +720,8 @@ async function findCover(it){
   let r;
   try{r=await api('/api/cover-search',{kind:it.kind,title:it.title,year:it.year})}
   catch(e){return done('搜尋失敗：'+errText(e)[0])}
-  const cands=(r.candidates||[]).filter(c=>c&&/^https:\/\//.test(c.url)&&!skip.includes(c.url));
+  const all=(r.candidates||[]).filter(c=>c&&/^https:\/\//.test(c.url));
+  let cands=all.filter(c=>!skip.includes(c.url));if(!cands.length&&all.length){skip.length=0;cands=all}
   let shown=0;
   for(const c of cands){
     skip.push(c.url);shown++;
@@ -794,6 +801,8 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closes
 document.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault()});
 const stg=$('stage');let askedOri=false;
 const inRect=(el,e)=>{if(!el)return false;const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom};
+// 3D 翻面後，elementFromPoint 有時只回整張卡（背面按鈕點不到）：改看這一點底下疊的所有元素，優先挑背面的按鈕
+const hitAt=(x,y,fb)=>{const st=document.elementsFromPoint?document.elementsFromPoint(x,y):[];return st.find(e=>e.closest&&e.closest('[data-st],[data-a2]'))||document.elementFromPoint(x,y)||fb};
 const pct=(el,x,y)=>{const r=el.getBoundingClientRect();return [(x-r.left)/r.width*100,(y-r.top)/r.height*100]};
 stg.addEventListener('pointerdown',e=>{
   if(e.button)return;
@@ -820,7 +829,7 @@ function endDrag(e){
   if(e.pointerType!=='mouse')untilt(c);
   if(e.type==='pointercancel')return;
   if(!(d.dist<14&&Date.now()-d.t<700))return;
-  const tgt=document.elementFromPoint(e.clientX,e.clientY)||e.target;
+  const tgt=hitAt(e.clientX,e.clientY,e.target);
   const tc=tgt.closest('.tc');if(!tc)return;
   const i=L.findIndex(x=>x.id===tc.dataset.id);if(i<0)return;
   if(i!==ci())return go(i);
@@ -897,7 +906,7 @@ function inspUp(e){
   const d=INS.d;if(!d||d.id!==e.pointerId)return;INS.d=null;const el=INS.el,it=INS.it;if(!el||!it)return;
   if(spinEnd(el,performance.now()-d.lt>90?0:d.v)||e.type==='pointercancel')return;
   if(!(d.dist<14&&Date.now()-d.t<700))return;
-  const tgt=document.elementFromPoint(e.clientX,e.clientY)||e.target;
+  const tgt=hitAt(e.clientX,e.clientY,e.target);
   if(el.classList.contains('flipped')&&el.contains(tgt)){const sb=tgt.closest('[data-st]');if(sb)return setStatus(it,sb.dataset.st);if(tgt.closest('[data-a2=detail]')){inspEnd();return detail(it)}}
   doFlip(el,it);
 }
@@ -907,7 +916,7 @@ $('insp').addEventListener('click',e=>{if(e.target===$('insp'))inspEnd()});
 
 try{const c=JSON.parse(localStorage.getItem('lib.items')||'[]');if(Array.isArray(c)&&c.length){items=c;loading=false}}catch(e){}
 render();
-cacheReady=idbAll().then(c=>{let n=0;for(const it of items){const v=c[it.id];if(!v||!v.d||IMG[it.id])continue;if(v.ref===(it.poster||'')){IMG[it.id]=v.d;n++}}
+cacheReady=idbAll().then(c=>{let n=0;for(const it of items){const v=c[it.id];if(!v||!v.d||IMG[it.id])continue;if(v.ref===(it.poster||'')){IMG[it.id]=v.d;IMGREF[it.id]=v.ref;n++}}
   if(n){NODES.forEach((el,id)=>{const it=items.find(x=>x.id===id);if(it&&IMG[id])el.querySelector('.art').innerHTML=artInner(it)});const c0=L[ci()];if(c0)sampleCol(c0)}}).catch(()=>{});
 $('pkU').onclick=()=>pickDone('use');$('pkN').onclick=()=>pickDone('next');$('pkC').onclick=()=>pickDone('cancel');
 const STEPS=[['swipe','左右滑動換卡','手指在卡片上往左或往右滑，快速一撥可以連跳。下方的色條按住拖曳，能直接跳到任何一張。'],['tap','點一下翻面','點中間那張卡翻到背面，可以看收藏狀態和心得，也能直接改狀態。再點一次翻回正面。'],['zoom','放大把玩','按卡片下方的「放大」，卡片會全螢幕顯示。在放大畫面裡直接拖曳，就能大角度轉動、看卡邊厚度，往左右轉過去會翻到背面，點一下也能翻面。按右上角 ✕ 回到卡片列表。']];
@@ -999,6 +1008,7 @@ header{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 /* 快速捲軸：iOS 控制中心式膠囊，按住會變粗，填色跟著封面色 */
 .scrw{display:flex;align-items:center;gap:12px;padding:16px 26px 0}
 .scrh{display:contents}
+.scrw[hidden]{display:none}
 .scrn{flex:none;min-width:28px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.85);text-align:center}
 .scrn.t{color:rgba(255,255,255,.45)}
 .scr{flex:1;height:34px}
