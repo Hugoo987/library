@@ -388,7 +388,24 @@ const yrs=it=>[it.year];
 function hash(s){let h=0;for(const c of s)h=(h*31+c.codePointAt(0))|0;return Math.abs(h)}
 const KC={book:'rgba(74,110,154,.75)',anime:'rgba(62,133,119,.75)',drama:'rgba(138,71,102,.75)',movie:'rgba(154,116,64,.75)'};
 const KS={book:'#4A6E9A',anime:'#3E8577',drama:'#8A4766',movie:'#9A7440'};
-function rar(it){return it.rate>=5?['holo','傳說']:it.rate===4?['silver','稀有']:['bronze','普通']}
+// ===== 評分：0–10 分（Notion Score 欄）。還沒有分數的舊作品用星數換算；稀有度照同一類的排名決定 =====
+const STAR2SC=[null,2,4,6,7.5,9];
+const sc=it=>it.score!=null&&it.score!==''&&isFinite(it.score)?+it.score:(it.rate?STAR2SC[it.rate]:null);
+const sc2star=v=>v==null?0:v>=8.5?5:v>=7?4:v>=5?3:v>=3?2:1;
+const fmt=v=>v==null?'':(Math.round(v*10)/10).toFixed(1);
+const RK={};
+function ranks(kind){
+  const pool=items.filter(i=>i.kind===kind&&!want(i)&&sc(i)!=null);
+  const sig=pool.map(i=>i.id+':'+sc(i)+(i.fav?'f':'')).join(',');
+  if(RK[kind]&&RK[kind].sig===sig)return RK[kind];
+  pool.sort((a,b)=>sc(b)-sc(a)||(b.fav-a.fav)||(b.rate||0)-(a.rate||0)||String(a.title).localeCompare(String(b.title),'zh-Hant'));
+  const n=pool.length,nh=n?Math.min(5,Math.max(1,Math.round(n*.1))):0,ns=Math.round(n*.2),pos={};
+  pool.forEach((x,i)=>pos[x.id]=i);
+  return RK[kind]={sig,pool,pos,nh,ns};
+}
+function rankOf(it){const r=ranks(it.kind),i=r.pos[it.id];return i==null?null:{i,n:r.pool.length}}
+function rar(it){const r=ranks(it.kind),i=r.pos[it.id];return i==null?['bronze','普通']:i<r.nh?['holo','傳說']:i<r.nh+r.ns?['silver','稀有']:['bronze','普通']}
+const rkTxt=it=>{const r=rankOf(it);return r?`${KINDS[it.kind].n} #${r.i+1} / ${r.n}`:''};
 function want(it){return KINDS[it.kind].st[0]===it.status}
 const KB={book:[214,38],anime:[160,34],drama:[332,32],movie:[34,40]};
 const LAT={book:'BOOK',anime:'ANIME',drama:'SERIES',movie:'FILM'};
@@ -420,7 +437,7 @@ function bigCard(it,n,total){
 <div class="flip">${RIMS}
 <div class="face front"><div class="in">
 <div class="art" style="background:${artBg(it)}">${artInner(it)}</div>
-<div class="th"><b>${esc(it.title)}</b><i>${it.rate?'★'.repeat(it.rate):''}</i></div>
+<div class="th"><b>${esc(it.title)}</b><i class="tsc">${sc(it)!=null&&!u?fmt(sc(it)):''}</i></div>
 <div class="bot"><div class="strip" style="--kc:${KC[it.kind]}"><span class="kd">${esc(k.n)}${it.year?' · '+esc(it.year):''}</span><span class="rk">${u?'未收集':rl}</span></div>
 <div class="ft"><span>${it.fav?'♥ 推薦':''}</span><span>No.${String(n+1).padStart(3,'0')} / ${total}</span></div></div>
 ${u?'<span class="stamp">未收集</span>':''}
@@ -430,7 +447,7 @@ ${u?'<span class="stamp">未收集</span>':''}
 <div class="bh"><small>${LAT[it.kind]}</small><small>No.${String(n+1).padStart(3,'0')} / ${total}</small></div>
 <div class="bt"><i class="bcv"></i>
 <div class="bti"><h3>${esc(it.title)}</h3><div class="bm">${esc([it.author,...yrs(it)].filter(Boolean).join(' · '))||esc(k.n)}</div>
-<div class="bstar" aria-label="${it.rate||0} 顆星">${'★'.repeat(it.rate||0)}<i>${'★'.repeat(5-(it.rate||0))}</i></div>
+<div class="bsc">${sc(it)!=null&&!u?`<b>${fmt(sc(it))}</b><span>${esc(rkTxt(it))}</span>`:'<span>尚未評分</span>'}</div>
 <span class="brk">${u?'未收集':rl}</span></div></div>
 <div class="bst" role="group" aria-label="收藏狀態">${k.st.map(s=>`<button data-st="${esc(s)}" class="${s===it.status?'on':''}" aria-pressed="${s===it.status}">${esc(k.stL[s])}</button>`).join('')}</div>
 <div class="bn" data-note="${esc(it.id)}">${noteBody(it)}</div>
@@ -485,8 +502,7 @@ function info(){
   const it=L[ci()],el=$('info');
   if(!it){el.innerHTML='';el._h='';return}
   const [r0,rl0]=rar(it),k0=KINDS[it.kind];
-  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${it.rate>=4?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rrow"><div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div><button class="hfav${it.fav?' on':''}" data-a3="fav" aria-pressed="${it.fav}" aria-label="${it.fav?'取消推薦':'推薦'}">${ICH}</button></div>
-<div class="rl">${it.rate?`${rar(it)[1]}卡 · 再點同一顆星可清除`:'點星星評分，四星以上會升級卡片'}</div>
+  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${r0!=='bronze'&&!want(it)?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rrow"><button class="scb" data-a3="rate">${sc(it)!=null&&!want(it)?`<b>${fmt(sc(it))}</b><span>${esc(rkTxt(it))}<br>點這裡重新評分</span>`:`<b class="no">☆</b><span>${want(it)?'看完後再來評分':'還沒評分<br>點這裡，比一比就有分數'}</span>`}</button><button class="hfav${it.fav?' on':''}" data-a3="fav" aria-pressed="${it.fav}" aria-label="${it.fav?'取消推薦':'推薦'}">${ICH}</button></div>
 <div class="acts"><button data-a3="detail" aria-label="編輯">${ICE}</button><button data-a3="note" aria-label="寫心得">${ICP}</button><button data-a3="zoom" aria-label="放大檢視">${ICZ}</button></div>`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
 }
@@ -496,10 +512,79 @@ function setStatus(it,v){
   if(it.kind==='movie'&&v==='Watched'&&!it.wy){it.wy=String(new Date().getFullYear());p['Watched Year']=it.wy}
   write(it,p,()=>{it.status=o;it.wy=ow},'狀態改為「'+KINDS[it.kind].stL[v]+'」');
 }
-function setRate(it,n){
-  if(!mcp)return toast('尚未連上伺服器');if(it.id.startsWith('tmp'))return toast('還在新增中，請稍候');
-  const o=it.rate,v=n===o?0:n,before=rar(it)[1];it.rate=v;const after=rar(it)[1];
-  write(it,{Rate:v?'★'.repeat(v):null},()=>it.rate=o,v?`評分 ${v} 顆星${after!==before&&v>=4?'，升級為'+after+'卡':''}`:'已清除評分');
+// ===== 評分流程：先憑感覺三選一，再跟同區間的作品二選一（最多 4 題）插進排行，依前後兩部的分數算出分數 =====
+const BANDS=[['😍','超喜歡',8,10],['🙂','還不錯',5,8],['😐','普通以下',0,5]];
+let RF=null;
+function rateFlow(it){
+  if(!mcp)return toast('尚未連上伺服器');if(String(it.id).startsWith('tmp'))return toast('還在新增中，請稍候');
+  if(want(it))return toast('先把狀態改成看完或正在看，再來評分');
+  RF={it};cur=null;const v=sc(it);
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(it.title)}</h2><p class="shs">憑感覺選一個就好，接著比幾次就有分數。</p>
+<div class="rbands">${BANDS.map((b,i)=>`<button data-rf="band" data-v="${i}"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}–${b[3]} 分</small></button>`).join('')}</div>
+${v!=null?`<button class="lnk rfclr" data-rf="clear">清除評分（目前 ${fmt(v)} 分）</button>`:''}`);
+}
+function rfBand(i){
+  const [, ,lo,hi]=BANDS[i],it=RF.it;
+  const list=ranks(it.kind).pool.filter(x=>x!==it&&sc(x)>=lo&&(hi===10?sc(x)<=10:sc(x)<hi));
+  Object.assign(RF,{list,a:0,b:list.length,lo,hi,n:0});rfStep();
+}
+function rfStep(){
+  const {it,list,a,b,n}=RF;
+  if(a>=b||n>=4)return rfDone(Math.floor((a+b)/2));
+  const m=Math.floor((a+b)/2),o=list[m];RF.m=m;
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">哪一部比較好？</h2><p class="shs">第 ${n+1} 題，最多 4 題</p>
+<div class="vs"><button data-rf="win" data-v="1">${cover(it)}<b>${esc(it.title)}</b><small>這次評的</small></button><span class="vsx">VS</span><button data-rf="win" data-v="0">${cover(o)}<b>${esc(o.title)}</b><small>${fmt(sc(o))} 分</small></button></div>
+<button class="btn2 rftie" data-rf="tie">差不多</button>`);
+}
+function rfPick(v){
+  if(v==='tie')return rfFinish(sc(RF.list[RF.m]));
+  if(v==='1')RF.b=RF.m;else RF.a=RF.m+1;RF.n++;rfStep();
+}
+function rfDone(p){const {list,lo,hi}=RF;const up=p>0?sc(list[p-1]):hi,dn=p<list.length?sc(list[p]):lo;rfFinish((up+dn)/2)}
+function rfFinish(v){
+  const it=RF.it;RF=null;v=Math.round(v*100)/100;
+  const before={};ranks(it.kind).pool.forEach(x=>before[x.id]=rar(x)[1]);const oldIn=before[it.id];
+  const os=it.score,or=it.rate;it.score=v;it.rate=sc2star(v);
+  const msg=rarMsg(it,before,oldIn);
+  close();write(it,{Score:v,Rate:'★'.repeat(it.rate)},()=>{it.score=os;it.rate=or;render()},`${fmt(v)} 分（${rkTxt(it)}）${msg}`);
+  render();lvUp(it,msg);
+}
+function rfClear(){
+  const it=RF.it;RF=null;const os=it.score,or=it.rate;it.score=null;it.rate=0;close();
+  write(it,{Score:null,Rate:null},()=>{it.score=os;it.rate=or;render()},'已清除評分');render();
+}
+// 排名變動造成的升降級：本身升級＋最多一張被擠下去的
+function rarMsg(it,before,oldIn){
+  const nowR=rar(it)[1],ord={'傳說':2,'稀有':1,'普通':0};let m='';
+  if(ord[nowR]>ord[oldIn||'普通'])m+=`，晉升${nowR}卡！`;
+  const down=ranks(it.kind).pool.find(x=>x!==it&&before[x.id]&&ord[rar(x)[1]]<ord[before[x.id]]);
+  if(down)m+=`《${down.title}》降為${rar(down)[1]}`;
+  return m;
+}
+function lvUp(it,msg){if(!/晉升/.test(msg)||RM.matches)return;requestAnimationFrame(()=>{const el=document.querySelector(`.tc[data-id="${CSS.escape(it.id)}"]`);if(el){el.classList.remove('lvup');void el.offsetWidth;el.classList.add('lvup');setTimeout(()=>el.classList.remove('lvup'),1600)}})}
+// ===== 排行榜：拖曳調整順序，放下時用前後兩部的分數算新分數 =====
+function rankings(){
+  if(tab==='fav')return toast('請先切到某一類再看排行榜');
+  const r=ranks(tab);cur=null;
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(KINDS[tab].n)}排行榜</h2><p class="shs">按住右邊的 ≡ 拖曳調整順序，分數會自動重算。前 ${r.nh} 名是傳說卡、接下來 ${r.ns} 名是稀有卡。</p>
+<div class="rkl" id="rkl">${r.pool.map((x,i)=>`<div class="rr ${i<r.nh?'holo':i<r.nh+r.ns?'silver':'bronze'}" data-rid="${esc(x.id)}"><span class="rn">${i+1}</span><i class="rc" style="background:${cvBg(x)}"></i><b>${esc(x.title)}</b><span class="rs">${fmt(sc(x))}</span><span class="rh" aria-label="拖曳">≡</span></div>`).join('')||'<p class="shs">還沒有評過分的作品。</p>'}</div>`);
+}
+let RD=null;
+$('pan').addEventListener('pointerdown',e=>{const h=e.target.closest('.rh');if(!h)return;e.preventDefault();const row=h.closest('.rr'),rows=[...$('rkl').children];
+  RD={row,rows,i:rows.indexOf(row),t:rows.indexOf(row),y:e.clientY,h:row.getBoundingClientRect().height+6,id:e.pointerId};row.classList.add('drag');try{h.setPointerCapture(e.pointerId)}catch(x){}});
+$('pan').addEventListener('pointermove',e=>{if(!RD||e.pointerId!==RD.id)return;const dy=e.clientY-RD.y;RD.row.style.transform=`translateY(${dy}px)`;
+  RD.t=Math.max(0,Math.min(RD.rows.length-1,RD.i+Math.round(dy/RD.h)));
+  RD.rows.forEach((r,j)=>{if(r===RD.row)return;r.style.transform=RD.t>RD.i&&j>RD.i&&j<=RD.t?`translateY(${-RD.h}px)`:RD.t<RD.i&&j<RD.i&&j>=RD.t?`translateY(${RD.h}px)`:''})});
+const rdEnd=e=>{if(!RD||e.pointerId!==RD.id)return;const {row,rows,i,t}=RD;RD=null;rows.forEach(r=>r.style.transform='');row.classList.remove('drag');if(t!==i)moveRank(row.dataset.rid,t)};
+$('pan').addEventListener('pointerup',rdEnd);$('pan').addEventListener('pointercancel',rdEnd);
+function moveRank(id,t){
+  const it=items.find(x=>x.id===id);if(!it||!mcp)return;
+  const rest=ranks(it.kind).pool.filter(x=>x!==it),up=t>0?sc(rest[t-1]):10,dn=t<rest.length?sc(rest[t]):0;
+  const v=Math.round((up+dn)/2*100)/100;
+  const before={};ranks(it.kind).pool.forEach(x=>before[x.id]=rar(x)[1]);const oldIn=before[it.id];
+  const os=it.score,or=it.rate;it.score=v;it.rate=sc2star(v);const msg=rarMsg(it,before,oldIn);
+  write(it,{Score:v,Rate:'★'.repeat(it.rate)},()=>{it.score=os;it.rate=or;render();if($('rkl'))rankings()},`《${it.title}》${fmt(v)} 分（#${t+1}）${msg}`);
+  render();rankings();
 }
 function doFlip(tc,it){if(SP.el===tc&&(SP.spin||SP.base))return;backThumb(tc,it);tc.classList.add('flipping');tc.classList.toggle('flipped');clearTimeout(tc._ft);tc._ft=setTimeout(()=>tc.classList.remove('flipping'),700);if(tc.classList.contains('flipped')&&mcp&&it&&NOTES[it.id]===undefined)loadNote(it)}
 function scrub(){$('scrw').hidden=L.length<2;scrubMark()}
@@ -625,10 +710,11 @@ function list(){
   const rk=it=>{const n=KINDS[it.kind].st.indexOf(it.status);return n===1?0:n===2?1:2};
   const tl=(a,b)=>a.title.localeCompare(b.title,'zh-Hant');
   const ct=it=>it.created||CT[it.id]||0;
-  if(sort==='rate')return l.slice().sort((a,b)=>(b.rate||0)-(a.rate||0)||rk(a)-rk(b)||tl(a,b));
+  const S=x=>want(x)||sc(x)==null?-1:sc(x);
+  if(sort==='rate')return l.slice().sort((a,b)=>S(b)-S(a)||rk(a)-rk(b)||tl(a,b));
   if(sort==='new')return l.slice().sort((a,b)=>ct(b)-ct(a)||(a.ord||0)-(b.ord||0));
-  if(sort==='status')return l.slice().sort((a,b)=>rk(a)-rk(b)||(b.rate||0)-(a.rate||0)||(+b.year||0)-(+a.year||0)||tl(a,b));
-  return l.slice().sort((a,b)=>(+b.year||0)-(+a.year||0)||(b.rate||0)-(a.rate||0)||tl(a,b));   // 預設：出版年份新到舊，沒年份排最後
+  if(sort==='status')return l.slice().sort((a,b)=>rk(a)-rk(b)||S(b)-S(a)||(+b.year||0)-(+a.year||0)||tl(a,b));
+  return l.slice().sort((a,b)=>(+b.year||0)-(+a.year||0)||S(b)-S(a)||tl(a,b));   // 預設：出版年份新到舊，沒年份排最後
 }
 function chips(){
   let c=[['all','全部'],['s:正在看','正在看'],['s:看完','看完'],['s:想看','想看（未收集）']];
@@ -646,7 +732,7 @@ function render(){
   L=loading?[]:list();
   let ni=prevId?L.findIndex(x=>x.id===prevId):-1;
   if(ni<0)ni=Math.min(IDX[tab+'|'+filter]||0,Math.max(0,L.length-1));
-  pos=ni;const sig=[tab,filter,sort].concat(L.map(i=>[i.id,i.rate,i.status,i.fav?1:0,i.title,i.year,i.author,i.wy].join('~'))).join('|');
+  pos=ni;const sig=[tab,filter,sort].concat(L.map(i=>[i.id,i.rate,i.score,rar(i)[0],i.status,i.fav?1:0,i.title,i.year,i.author,i.wy].join('~'))).join('|');
   if(sig!==lastSig||!NODES.size){lastSig=sig;rebuild()}else layout(false);dealing=false;setTimeout(()=>NODES.forEach(e=>e.classList.remove('deal')),1200);info();scrub();glow();
   $('empty').innerHTML=loading?'<div class="ld"><i></i></div>':L.length?'':`<div class="empty">${tab==='fav'?'還沒有推薦的作品。打開一張卡，按愛心推薦。':'這裡還沒有作品，按右上角的 ＋ 新增。'}</div>`;
 }
@@ -657,7 +743,8 @@ function overview(){
   const cnt=s=>base.filter(i=>KINDS[i.kind].stL[i.status]===s).length;
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">總覽</h2><p class="shs">${esc(tab==='fav'?'推薦':KINDS[tab].n)}${filter!=='all'?'（篩選中）':''}共 ${L.length} 張卡，點一張就跳過去。</p>
 <div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${base.filter(i=>i.fav).length}</b><span>推薦</span></div></div>
-<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 五星</span><span><i style="background:#c9d1da"></i>稀有 · 四星</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
+${tab!=='fav'?'<button class="btn2 rkbtn" data-a="rank">🏆 排行榜（拖曳調整順序）</button>':''}
+<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 前 10%</span><span><i style="background:#c9d1da"></i>稀有 · 前 30%</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
 <div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
 }
 
@@ -677,7 +764,7 @@ let cur=null;
 function open(html){const p=$('pan'),h='<div class="grab"></div>'+html;if(!$('sheet').classList.contains('on')||p._h!==h){p.innerHTML=h;p._h=h}$('sheet').classList.add('on');document.body.style.overflow='hidden'}
 function close(){$('sheet').classList.remove('on');document.body.style.overflow='';cur=null}
 function detail(it,from){
-  const same=cur===it&&$('nta'),keep=same&&!$('ne').hidden?$('nta').value:null,sc=same?$('pan').scrollTop:0;
+  const same=cur===it&&$('nta'),keep=same&&!$('ne').hidden?$('nta').value:null,sTop=same?$('pan').scrollTop:0;
   cur=it;const k=KINDS[it.kind],[r,rl]=rar(it),u=want(it);
   const meta=[k.n,it.author,...yrs(it)].filter(Boolean).join(' · ');
   const busy=finding===it.id;
@@ -686,7 +773,7 @@ function detail(it,from){
 <div class="dinfo"><small>${LAT[it.kind]}</small><h2>${esc(it.title)}</h2><div class="meta">${esc(meta)}</div><span class="rb ${r}">${u?'未收集':rl+'卡'}</span><div class="meta zh">點左邊的卡片可以放大把玩</div>${IMGERR[it.id]?`<div class="meta">封面無法載入（${esc(IMGERR[it.id])}）</div>`:''}</div></div>
 <button class="fav" data-a="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已推薦':'推薦這張卡'}</button>
 <div class="row"><span>收藏狀態<em>「想看」的卡算未收集</em></span><div class="seg">${k.st.map(s=>`<button data-a="st" data-v="${esc(s)}" aria-pressed="${s===it.status}">${esc(k.stL[s])}</button>`).join('')}</div></div>
-<div class="row"><span>我的評分<em>五星是傳說卡，四星是稀有卡</em></span><div class="stars">${[1,2,3,4,5].map(n=>`<button data-a="rate" data-v="${n}" class="${n<=it.rate?'on':''}" aria-label="${n} 顆星">★</button>`).join('')}</div></div>
+<div class="row"><span>我的評分<em>同一類前 10% 是傳說卡（最多 5 張），接下來 20% 是稀有卡</em></span><button class="btn2" data-a="rate">${sc(it)!=null&&!u?`${fmt(sc(it))} 分 · ${esc(rkTxt(it))} · 重新評分`:'開始評分'}</button></div>
 <div class="row nrow"><span>心得</span><div class="nt" id="nt">${NOTES[it.id]!==undefined?NOTES[it.id]||'<p class="nt0">還沒有心得。</p>':'<p class="nt0">載入中…</p>'}</div>
 <div id="ne" hidden><textarea id="nta" rows="6" placeholder="寫下你的心得…"></textarea><div class="nb"><button class="btn2" data-a="ncancel">取消</button><button class="btn" data-a="nsave">儲存到 Notion</button></div></div>
 <button class="btn2 nw" data-a="nwrite" id="nwb">＋ 寫心得</button></div>
@@ -695,7 +782,7 @@ function detail(it,from){
 ${/^https:\/\//.test(it.url||'')?`<a class="lnk" href="${esc(it.url)}" target="_blank" rel="noopener">在 Notion 開啟 ↗</a>`:''}
 <button class="lnk del" data-a="trash">刪除這部作品</button></div>`);
   if(keep!==null){$('ne').hidden=false;$('nwb').hidden=true;$('nta').value=keep}
-  if(same)$('pan').scrollTop=sc;
+  if(same)$('pan').scrollTop=sTop;
   if(from&&!same&&!RM.matches){const mc=$('pan').querySelector('.mc');requestAnimationFrame(()=>{const r2=mc.getBoundingClientRect();if(!r2.width)return;const s=from.width/r2.width;
     try{mc.animate([{transform:`translate(${from.left-r2.left}px,${from.top-r2.top}px) scale(${s})`,opacity:.9},{transform:'none',opacity:1}],{duration:480,easing:'cubic-bezier(.2,.8,.2,1)'})}catch(e){}})}
   if(mcp&&NOTES[it.id]===undefined&&!same)loadNote(it);
@@ -786,7 +873,7 @@ function addForm(){
   $('af').onsubmit=async e=>{
     e.preventDefault();const title=$('aT').value.trim();if(!title)return;
     const kind=$('aK').value,status=$('aS').value,btn=$('aB');btn.disabled=true;btn.textContent='新增中…';
-    const tmp={kind,id:'tmp'+Date.now(),url:'',title,status,year:'',wy:'',author:'',tags:[],rate:0,fav:false,poster:'',created:Date.now()};
+    const tmp={kind,id:'tmp'+Date.now(),url:'',title,status,year:'',wy:'',author:'',tags:[],rate:0,score:null,fav:false,poster:'',created:Date.now()};
     if(kind==='movie'&&status==='Watched')tmp.wy=String(new Date().getFullYear());
     items.push(tmp);close();tab=kind;filter='all';focusId=tmp.id;render();
     const props={Title:title,Status:status};if(tmp.wy)props['Watched Year']=tmp.wy;
@@ -860,9 +947,9 @@ scr.addEventListener('pointerdown',e=>{scrOn=true;scrR=null;scr.classList.add('d
 scr.addEventListener('pointermove',e=>{if(scrOn){const i=Math.max(0,Math.min(L.length-1,scrAt(e)));if(i!==ci())go(i)}});
 scr.addEventListener('pointerup',scrEnd);scr.addEventListener('pointercancel',scrEnd);
 $('info').onclick=e=>{
-  const rb=e.target.closest('[data-rate]');if(rb){const it=L[ci()];if(it)setRate(it,+rb.dataset.rate);return}
   const b=e.target.closest('[data-a3]');if(!b)return;const it=L[ci()];if(!it)return;const a=b.dataset.a3;
   if(a==='zoom')return inspect(it);
+  if(a==='rate')return rateFlow(it);
   if(a==='detail')return detail(it,fromRect());
   if(a==='note'){detail(it,fromRect());const w=$('nwb');if(w){$('ne').hidden=false;w.hidden=true;setTimeout(()=>$('nta').focus(),50)}return}
   if(!mcp)return toast('尚未連上伺服器');
@@ -872,6 +959,8 @@ $('info').onclick=e=>{
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>layout(false),120)});
 $('sheet').onclick=e=>{
   if(e.target===$('sheet'))return close();
+  const rf=e.target.closest('[data-rf]');if(rf&&RF){const k=rf.dataset.rf;if(k==='band')rfBand(+rf.dataset.v);else if(k==='win')rfPick(rf.dataset.v);else if(k==='tie')rfPick('tie');else if(k==='clear')rfClear();return}
+  if(e.target.closest('[data-a="rank"]'))return rankings();
   const g=e.target.closest('[data-go]');if(g){close();go(+g.dataset.go,false);return}
   const f=e.target.closest('[data-find]');if(f){const it=items.find(i=>i.id===f.dataset.find);if(it){close();if(tab!=='fav'||!it.fav){tab=it.kind;try{localStorage.setItem('lib.tab',tab)}catch(x){}}filter='all';L=[];render();go(L.indexOf(it),false)}return}
   const r=e.target.closest('.it[data-id]');if(r){const it=items.find(i=>i.id===r.dataset.id);if(it)detail(it);return}
@@ -888,7 +977,7 @@ $('sheet').onclick=e=>{
   if(a==='cover'||a==='pcover'){if(finding)return toast('正在處理另一部作品的封面，請稍候');return a==='cover'?findCover(it):pasteCover(it)}
   if(a==='fav')toggleFav(it);
   if(a==='st')setStatus(it,b.dataset.v);
-  if(a==='rate')setRate(it,+b.dataset.v);
+  if(a==='rate')return rateFlow(it);
 };
 addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(!$('pick').hidden)return pickDone('cancel');if(!$('coach').hidden)return coachEnd();if(INS.on)return inspEnd();return close()}
@@ -1082,6 +1171,38 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .row>span em,.dinfo .zh,.hint,.ihint,.leg,.it small,.bh small{color:rgba(255,255,255,.5)}
 .lnk{color:#fff}
 .lnk.del{color:#ff6b6b;width:100%;margin-top:6px}
+
+/* 評分 */
+.th i.tsc{font-size:17px;font-weight:800;letter-spacing:0;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.bsc{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px}.bsc b{font-size:24px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}.bsc span{font-size:11px;color:rgba(255,255,255,.65)}
+.scb{display:flex;align-items:center;gap:12px;text-align:start;padding:2px 0;color:#fff}
+.scb b{font-size:38px;font-weight:800;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}.scb b.no{font-size:30px;color:rgba(255,255,255,.4)}
+.scb span{font-size:12px;line-height:1.45;color:rgba(255,255,255,.65)}
+.rbands{display:grid;gap:10px;margin:14px 0}
+.rbands button{display:grid;grid-template-columns:44px 1fr auto;align-items:center;text-align:start;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.1);color:#fff}
+.rbands span{font-size:30px}.rbands b{font-size:17px}.rbands small{color:rgba(255,255,255,.55)}
+.rbands button:active{transform:scale(.97);background:rgba(255,255,255,.2)}
+.rfclr{display:block;margin:6px auto 0;color:#ff8a8a}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:16px 0 12px}
+.vs button{display:flex;flex-direction:column;gap:6px;color:#fff;text-align:center;padding:8px;border-radius:18px;background:rgba(255,255,255,.08);transition:transform .15s}
+.vs button:active{transform:scale(.95);background:rgba(255,255,255,.2)}
+.vs .cv{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden}.vs .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vs .cv .gen{position:absolute;inset:0;display:grid;place-items:center;padding:8px;font-size:13px}.vs .cv .hrt{display:none}
+.vs b{font-size:14px;line-height:1.3}.vs small{font-size:12px;color:rgba(255,255,255,.55)}
+.vsx{font-weight:800;color:rgba(255,255,255,.5)}
+.rftie{width:100%}
+.rkbtn{width:100%;margin:10px 0 4px}
+.rkl{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.rr{display:grid;grid-template-columns:26px 34px 1fr auto 34px;align-items:center;gap:10px;height:56px;padding:0 6px 0 10px;border-radius:14px;background:rgba(255,255,255,.08);transition:transform .18s;color:#fff}
+.rr.holo{background:linear-gradient(120deg,rgba(255,214,239,.28),rgba(200,236,255,.28),rgba(255,242,201,.28))}.rr.silver{background:rgba(255,255,255,.16)}
+.rr.drag{transition:none;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45);background:rgba(255,255,255,.28)}
+.rn{font-weight:800;color:rgba(255,255,255,.6);text-align:center;font-variant-numeric:tabular-nums}
+.rc{width:34px;height:46px;border-radius:6px}
+.rr b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs{font-weight:800;font-variant-numeric:tabular-nums}
+.rh{display:grid;place-items:center;height:100%;font-size:20px;color:rgba(255,255,255,.55);touch-action:none;cursor:grab}
+@keyframes lvup{0%{filter:brightness(1)}20%{filter:brightness(1.9) saturate(1.4)}100%{filter:brightness(1)}}
+.tc.lvup .flip{animation:lvup 1.4s ease-out}
 </style>
 </body>
 </html>
