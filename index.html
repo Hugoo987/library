@@ -380,9 +380,8 @@ async function getImg(it){
 }
 function backThumb(el,it){const b=el&&it&&el.querySelector('.bcv');if(b&&!b.style.background)b.style.background=cvBg(it)}
 const cvBg=it=>IMG[it.id]?`url(${IMG[it.id]}) center/cover`:artBg(it);
-// 年份一律標清楚：Year＝作品推出的年份，Watched Year＝自己看完／讀完的年份
-const YL={book:'出版',anime:'首播',drama:'首播',movie:'上映'};
-const yrs=it=>[it.year&&`${YL[it.kind]} ${it.year}`,it.wy&&`${it.kind==='book'?'讀完':'看完'} ${it.wy}`];
+// 卡片上只顯示作品推出的年份（Year），不顯示看完的年份（Watched Year，詳細頁仍可編輯）
+const yrs=it=>[it.year];
 function hash(s){let h=0;for(const c of s)h=(h*31+c.codePointAt(0))|0;return Math.abs(h)}
 const KC={book:'rgba(74,110,154,.75)',anime:'rgba(62,133,119,.75)',drama:'rgba(138,71,102,.75)',movie:'rgba(154,116,64,.75)'};
 const KS={book:'#4A6E9A',anime:'#3E8577',drama:'#8A4766',movie:'#9A7440'};
@@ -419,7 +418,7 @@ function bigCard(it,n,total){
 <div class="face front"><div class="in">
 <div class="art" style="background:${artBg(it)}">${artInner(it)}</div>
 <div class="th"><b>${esc(it.title)}</b><i>${it.rate?'★'.repeat(it.rate):''}</i></div>
-<div class="bot"><div class="strip" style="--kc:${KC[it.kind]}"><span class="kd">${esc(k.n)}${it.year?' · '+esc(YL[it.kind]+' '+it.year):''}</span><span class="rk">${u?'未收集':rl}</span></div>
+<div class="bot"><div class="strip" style="--kc:${KC[it.kind]}"><span class="kd">${esc(k.n)}${it.year?' · '+esc(it.year):''}</span><span class="rk">${u?'未收集':rl}</span></div>
 <div class="ft"><span>${it.fav?'♥ 推薦':''}</span><span>No.${String(n+1).padStart(3,'0')} / ${total}</span></div></div>
 ${u?'<span class="stamp">未收集</span>':''}
 </div></div>
@@ -483,7 +482,7 @@ function info(){
   const it=L[ci()],el=$('info');
   if(!it){el.innerHTML='';el._h='';return}
   const [r0,rl0]=rar(it),k0=KINDS[it.kind];
-  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,it.wy?'':k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${it.rate>=4?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div>
+  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${it.rate>=4?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div>
 <div class="rl">${it.rate?`${rar(it)[1]}卡 · 再點同一顆星可清除`:'點星星評分，四星以上會升級卡片'}</div>
 <div class="acts"><button data-a3="detail">${ICE}編輯</button><button class="${it.fav?'on':''}" data-a3="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已推薦':'推薦'}</button><button data-a3="note">${ICP}心得</button><button data-a3="zoom">${ICZ}放大</button></div>`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
