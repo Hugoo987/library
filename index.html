@@ -512,47 +512,57 @@ function setStatus(it,v){
   if(it.kind==='movie'&&v==='Watched'&&!it.wy){it.wy=String(new Date().getFullYear());p['Watched Year']=it.wy}
   write(it,p,()=>{it.status=o;it.wy=ow},'狀態改為「'+KINDS[it.kind].stL[v]+'」');
 }
-// ===== 評分流程：先憑感覺三選一，再跟同區間的作品二選一（最多 4 題）插進排行，依前後兩部的分數算出分數 =====
+// ===== 評分（v2）：排名是唯一依據，分數由排名換算 =====
+// 每部作品屬於一個區間（😍8–10／🙂5–8／😐0–5），區間內依名次平均分配分數：n 部時第 i 名＝hi-(i+0.5)*(hi-lo)/n
+// → 不會同分、不會越擠越近；新加一部時同區間其他作品分數會微調，但名次一定照你的選擇
 const BANDS=[['😍','超喜歡',8,10],['🙂','還不錯',5,8],['😐','普通以下',0,5]];
-let RF=null;
+const bandOf=v=>v>=8?0:v>=5?1:2;
+let RF=null,DU=null;
+function bandsOf(kind,excl){const B=[[],[],[]];ranks(kind).pool.forEach(x=>{if(x!==excl)B[bandOf(sc(x))].push(x)});return B}
+function spread(B){const ch=[];B.forEach((arr,bi)=>{const lo=BANDS[bi][2],hi=BANDS[bi][3],n=arr.length;
+  arr.forEach((x,i)=>{const v=Math.round((hi-(i+.5)*(hi-lo)/n)*100)/100;if(x.score==null||x.score===''||+x.score!==v)ch.push([x,v])})});return ch}
+// 套用新的區間排列：本機立即更新，Notion 背景批次同步（失敗就整批復原）
+function commit(kind,B,label,focus,extra){
+  const before={};ranks(kind).pool.forEach(x=>before[x.id]=rar(x)[1]);
+  const ch=spread(B),snap=ch.map(([x])=>[x,x.score,x.rate]);
+  if(extra)snap.push([extra,extra.score,extra.rate]);
+  if(!ch.length&&!extra)return toast('順序沒有改變');
+  // 星數（Rate）只同步你親手評／拖的那一部；其他作品只是被擠動分數，保留原本的星數
+  ch.forEach(([x,v])=>{x.score=v;if(x===focus)x.rate=sc2star(v)});
+  const ups=ch.map(([x,v])=>({id:x.id,props:x===focus?{Score:v,Rate:'★'.repeat(sc2star(v))}:{Score:v}}));
+  if(extra){extra.score=null;extra.rate=0;ups.push({id:extra.id,props:{Score:null,Rate:null}})}
+  const msg=focus?rarMsg(focus,before,before[focus.id]):'';
+  const lb=focus?`${fmt(sc(focus))} 分（${rkTxt(focus)}）${msg}`:label;
+  save();render();if(rkOpen())rankings();if(focus)lvUp(focus,msg);
+  toast(lb+(ups.length>1?`｜同步 ${ups.length} 部中…`:'｜同步中…'),60000);
+  SQ=SQ.then(async()=>{
+    try{for(let i=0;i<ups.length;i+=20)await api('/api/scores',{updates:ups.slice(i,i+20)});toast(lb+'，已同步到 Notion',3500)}
+    catch(e){snap.forEach(([x,s0,r0])=>{x.score=s0;x.rate=r0});save();render();if(rkOpen())rankings();
+      toast('同步失敗，已復原（可能有部分已存進 Notion，請重新載入確認）：'+errText(e)[0],6000)}
+  });
+}
+let SQ=Promise.resolve();
+const rkOpen=()=>$('sheet').classList.contains('on')&&!!$('rkl');
+// --- 評分流程：三選一區間 → 在區間內二分插入（每題砍一半，30 部也只要 5 題）
 function rateFlow(it){
   if(!mcp)return toast('尚未連上伺服器');if(String(it.id).startsWith('tmp'))return toast('還在新增中，請稍候');
   if(want(it))return toast('先把狀態改成看完或正在看，再來評分');
-  RF={it};cur=null;const v=sc(it);
+  RF={it};DU=null;cur=null;const v=sc(it);
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(it.title)}</h2><p class="shs">憑感覺選一個就好，接著比幾次就有分數。</p>
 <div class="rbands">${BANDS.map((b,i)=>`<button data-rf="band" data-v="${i}"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}–${b[3]} 分</small></button>`).join('')}</div>
 ${v!=null?`<button class="lnk rfclr" data-rf="clear">清除評分（目前 ${fmt(v)} 分）</button>`:''}`);
 }
-function rfBand(i){
-  const [, ,lo,hi]=BANDS[i],it=RF.it;
-  const list=ranks(it.kind).pool.filter(x=>x!==it&&sc(x)>=lo&&(hi===10?sc(x)<=10:sc(x)<hi));
-  Object.assign(RF,{list,a:0,b:list.length,lo,hi,n:0});rfStep();
-}
+function rfBand(i){const B=bandsOf(RF.it.kind,RF.it);Object.assign(RF,{B,bi:i,list:B[i],a:0,b:B[i].length,n:0});rfStep()}
 function rfStep(){
-  const {it,list,a,b,n}=RF;
-  if(a>=b||n>=4)return rfDone(Math.floor((a+b)/2));
-  const m=Math.floor((a+b)/2),o=list[m];RF.m=m;
-  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">哪一部比較好？</h2><p class="shs">第 ${n+1} 題，最多 4 題</p>
+  const {it,list,a,b,n}=RF;if(a>=b)return rfPlace(a);
+  const m=Math.floor((a+b)/2),o=list[m];RF.m=m;const left=Math.ceil(Math.log2(b-a+1));
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">哪一部比較好？</h2><p class="shs">第 ${n+1} 題，大約再 ${left} 題</p>
 <div class="vs"><button data-rf="win" data-v="1">${cover(it)}<b>${esc(it.title)}</b><small>這次評的</small></button><span class="vsx">VS</span><button data-rf="win" data-v="0">${cover(o)}<b>${esc(o.title)}</b><small>${fmt(sc(o))} 分</small></button></div>
 <button class="btn2 rftie" data-rf="tie">差不多</button>`);
 }
-function rfPick(v){
-  if(v==='tie')return rfFinish(sc(RF.list[RF.m]));
-  if(v==='1')RF.b=RF.m;else RF.a=RF.m+1;RF.n++;rfStep();
-}
-function rfDone(p){const {list,lo,hi}=RF;const up=p>0?sc(list[p-1]):hi,dn=p<list.length?sc(list[p]):lo;rfFinish((up+dn)/2)}
-function rfFinish(v){
-  const it=RF.it;RF=null;v=Math.round(v*100)/100;
-  const before={};ranks(it.kind).pool.forEach(x=>before[x.id]=rar(x)[1]);const oldIn=before[it.id];
-  const os=it.score,or=it.rate;it.score=v;it.rate=sc2star(v);
-  const msg=rarMsg(it,before,oldIn);
-  close();write(it,{Score:v,Rate:'★'.repeat(it.rate)},()=>{it.score=os;it.rate=or;render()},`${fmt(v)} 分（${rkTxt(it)}）${msg}`);
-  render();lvUp(it,msg);
-}
-function rfClear(){
-  const it=RF.it;RF=null;const os=it.score,or=it.rate;it.score=null;it.rate=0;close();
-  write(it,{Score:null,Rate:null},()=>{it.score=os;it.rate=or;render()},'已清除評分');render();
-}
+function rfPick(v){if(v==='tie')return rfPlace(RF.m+1);if(v==='1')RF.b=RF.m;else RF.a=RF.m+1;RF.n++;rfStep()}
+function rfPlace(p){const {it,B,bi}=RF;RF=null;B[bi].splice(p,0,it);close();commit(it.kind,B,'',it)}
+function rfClear(){const it=RF.it;RF=null;close();commit(it.kind,bandsOf(it.kind,it),'已清除評分',null,it)}
 // 排名變動造成的升降級：本身升級＋最多一張被擠下去的
 function rarMsg(it,before,oldIn){
   const nowR=rar(it)[1],ord={'傳說':2,'稀有':1,'普通':0};let m='';
@@ -562,29 +572,44 @@ function rarMsg(it,before,oldIn){
   return m;
 }
 function lvUp(it,msg){if(!/晉升/.test(msg)||RM.matches)return;requestAnimationFrame(()=>{const el=document.querySelector(`.tc[data-id="${CSS.escape(it.id)}"]`);if(el){el.classList.remove('lvup');void el.offsetWidth;el.classList.add('lvup');setTimeout(()=>el.classList.remove('lvup'),1600)}})}
-// ===== 排行榜：拖曳調整順序，放下時用前後兩部的分數算新分數 =====
+// --- 排行榜：分區顯示，拖曳到任何位置（含別的區間）放開就重新分配分數
 function rankings(){
   if(tab==='fav')return toast('請先切到某一類再看排行榜');
-  const r=ranks(tab);cur=null;
-  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(KINDS[tab].n)}排行榜</h2><p class="shs">按住右邊的 ≡ 拖曳調整順序，分數會自動重算。前 ${r.nh} 名是傳說卡、接下來 ${r.ns} 名是稀有卡。</p>
-<div class="rkl" id="rkl">${r.pool.map((x,i)=>`<div class="rr ${i<r.nh?'holo':i<r.nh+r.ns?'silver':'bronze'}" data-rid="${esc(x.id)}"><span class="rn">${i+1}</span><i class="rc" style="background:${cvBg(x)}"></i><b>${esc(x.title)}</b><span class="rs">${fmt(sc(x))}</span><span class="rh" aria-label="拖曳">≡</span></div>`).join('')||'<p class="shs">還沒有評過分的作品。</p>'}</div>`);
+  const B=bandsOf(tab),r=ranks(tab);let k=0;cur=null;
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(KINDS[tab].n)}排行榜</h2><p class="shs">按住右邊的 ≡ 拖到想要的位置，可以跨區。前 ${r.nh} 名是傳說卡、接下來 ${r.ns} 名是稀有卡。</p>
+${r.pool.length>1?'<button class="btn2 rkbtn" data-a="duel">⚔️ 比一比校正順序</button>':''}
+<div class="rkl" id="rkl">${B.map((arr,bi)=>`<div class="rbh" data-band="${bi}">${BANDS[bi][0]} ${BANDS[bi][1]}<small>${BANDS[bi][2]}–${BANDS[bi][3]} 分 · ${arr.length} 部</small></div>`+arr.map(x=>{const i=k++;return `<div class="rr ${i<r.nh?'holo':i<r.nh+r.ns?'silver':'bronze'}" data-rid="${esc(x.id)}"><span class="rn">${i+1}</span><i class="rc" style="background:${cvBg(x)}"></i><b>${esc(x.title)}</b><span class="rs">${fmt(sc(x))}</span><span class="rh" aria-label="拖曳">≡</span></div>`}).join('')).join('')}</div>`);
 }
 let RD=null;
-$('pan').addEventListener('pointerdown',e=>{const h=e.target.closest('.rh');if(!h)return;e.preventDefault();const row=h.closest('.rr'),rows=[...$('rkl').children];
-  RD={row,rows,i:rows.indexOf(row),t:rows.indexOf(row),y:e.clientY,h:row.getBoundingClientRect().height+6,id:e.pointerId};row.classList.add('drag');try{h.setPointerCapture(e.pointerId)}catch(x){}});
-$('pan').addEventListener('pointermove',e=>{if(!RD||e.pointerId!==RD.id)return;const dy=e.clientY-RD.y;RD.row.style.transform=`translateY(${dy}px)`;
-  RD.t=Math.max(0,Math.min(RD.rows.length-1,RD.i+Math.round(dy/RD.h)));
-  RD.rows.forEach((r,j)=>{if(r===RD.row)return;r.style.transform=RD.t>RD.i&&j>RD.i&&j<=RD.t?`translateY(${-RD.h}px)`:RD.t<RD.i&&j<RD.i&&j>=RD.t?`translateY(${RD.h}px)`:''})});
-const rdEnd=e=>{if(!RD||e.pointerId!==RD.id)return;const {row,rows,i,t}=RD;RD=null;rows.forEach(r=>r.style.transform='');row.classList.remove('drag');if(t!==i)moveRank(row.dataset.rid,t)};
+$('pan').addEventListener('pointerdown',e=>{const h=e.target.closest('.rh');if(!h)return;e.preventDefault();const row=h.closest('.rr'),kids=[...$('rkl').children],others=kids.filter(x=>x!==row);
+  RD={row,others,mids:others.map(x=>{const b=x.getBoundingClientRect();return b.top+b.height/2}),y:e.clientY,c0:(()=>{const b=row.getBoundingClientRect();return b.top+b.height/2})(),t:others.indexOf(kids[kids.indexOf(row)+1]),id:e.pointerId};
+  if(RD.t<0)RD.t=others.length;row.classList.add('drag');try{h.setPointerCapture(e.pointerId)}catch(x){}});
+$('pan').addEventListener('pointermove',e=>{if(!RD||e.pointerId!==RD.id)return;const dy=e.clientY-RD.y,c=RD.c0+dy;RD.row.style.transform=`translateY(${dy}px)`;
+  RD.t=RD.mids.filter(m=>m<c).length;RD.others.forEach((x,j)=>{x.classList.toggle('insb',j===RD.t);x.classList.toggle('insa',RD.t===RD.others.length&&j===RD.others.length-1)})});
+const rdEnd=e=>{if(!RD||e.pointerId!==RD.id)return;const {row,others,t}=RD;RD=null;row.style.transform='';row.classList.remove('drag');others.forEach(x=>x.classList.remove('insb','insa'));
+  if(e.type==='pointercancel')return;
+  const seq=others.slice();seq.splice(t,0,row);const B=[[],[],[]];let bi=0;
+  for(const x of seq){if(x.dataset.band!=null)bi=+x.dataset.band;else{const it=items.find(y=>y.id===x.dataset.rid);if(it)B[bi].push(it)}}
+  const it=items.find(y=>y.id===row.dataset.rid);if(!it||!mcp)return;commit(it.kind,B,'',it)};
 $('pan').addEventListener('pointerup',rdEnd);$('pan').addEventListener('pointercancel',rdEnd);
-function moveRank(id,t){
-  const it=items.find(x=>x.id===id);if(!it||!mcp)return;
-  const rest=ranks(it.kind).pool.filter(x=>x!==it),up=t>0?sc(rest[t-1]):10,dn=t<rest.length?sc(rest[t]):0;
-  const v=Math.round((up+dn)/2*100)/100;
-  const before={};ranks(it.kind).pool.forEach(x=>before[x.id]=rar(x)[1]);const oldIn=before[it.id];
-  const os=it.score,or=it.rate;it.score=v;it.rate=sc2star(v);const msg=rarMsg(it,before,oldIn);
-  write(it,{Score:v,Rate:'★'.repeat(it.rate)},()=>{it.score=os;it.rate=or;render();if($('rkl'))rankings()},`《${it.title}》${fmt(v)} 分（#${t+1}）${msg}`);
-  render();rankings();
+// --- 比一比校正：隨機挑排行上相鄰的兩部，選了下面那部就交換（只動這兩部）
+function duel(){
+  if(tab==='fav')return;const B=bandsOf(tab),G=[];B.forEach((a,bi)=>a.forEach(x=>G.push([x,bi])));
+  if(G.length<2)return rankings();
+  DU=DU&&DU.kind===tab?DU:{kind:tab,seen:new Set(),n:0,sw:0};RF=null;cur=null;
+  const pairs=[...Array(G.length-1).keys()],fresh=pairs.filter(j=>!DU.seen.has(G[j][0].id+'|'+G[j+1][0].id));
+  const pool=fresh.length?fresh:pairs,j=pool[Math.floor(Math.random()*pool.length)];DU.j=j;DU.G=G;
+  const a=G[j][0],b=G[j+1][0];
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">哪一部比較好？</h2><p class="shs">比一比校正：已比 ${DU.n} 組、調整 ${DU.sw} 次。排名相鄰的兩部，選錯了就交換。</p>
+<div class="vs"><button data-du="0">${cover(a)}<b>${esc(a.title)}</b><small>#${j+1} · ${fmt(sc(a))} 分</small></button><span class="vsx">VS</span><button data-du="1">${cover(b)}<b>${esc(b.title)}</b><small>#${j+2} · ${fmt(sc(b))} 分</small></button></div>
+<div class="dub"><button class="btn2" data-du="s">差不多／跳過</button><button class="btn2" data-du="x">完成</button></div>`);
+}
+function duPick(v){
+  const {G,j}=DU;if(v==='x'){DU=null;return rankings()}
+  DU.seen.add(G[j][0].id+'|'+G[j+1][0].id);DU.n++;
+  if(v==='1'){DU.sw++;const a=G[j][0];G[j][0]=G[j+1][0];G[j+1][0]=a;const B=[[],[],[]];G.forEach(([x,bi])=>B[bi].push(x));const top=G[j][0];
+    const keep=DU;commit(top.kind,B,'',top);DU=keep}
+  duel();
 }
 function doFlip(tc,it){if(SP.el===tc&&(SP.spin||SP.base))return;backThumb(tc,it);tc.classList.add('flipping');tc.classList.toggle('flipped');clearTimeout(tc._ft);tc._ft=setTimeout(()=>tc.classList.remove('flipping'),700);if(tc.classList.contains('flipped')&&mcp&&it&&NOTES[it.id]===undefined)loadNote(it)}
 function scrub(){$('scrw').hidden=L.length<2;scrubMark()}
@@ -762,7 +787,7 @@ async function write(it,props,undo,label){
 }
 let cur=null;
 function open(html){const p=$('pan'),h='<div class="grab"></div>'+html;if(!$('sheet').classList.contains('on')||p._h!==h){p.innerHTML=h;p._h=h}$('sheet').classList.add('on');document.body.style.overflow='hidden'}
-function close(){$('sheet').classList.remove('on');document.body.style.overflow='';cur=null}
+function close(){RF=null;DU=null;$('sheet').classList.remove('on');document.body.style.overflow='';cur=null}
 function detail(it,from){
   const same=cur===it&&$('nta'),keep=same&&!$('ne').hidden?$('nta').value:null,sTop=same?$('pan').scrollTop:0;
   cur=it;const k=KINDS[it.kind],[r,rl]=rar(it),u=want(it);
@@ -961,6 +986,8 @@ $('sheet').onclick=e=>{
   if(e.target===$('sheet'))return close();
   const rf=e.target.closest('[data-rf]');if(rf&&RF){const k=rf.dataset.rf;if(k==='band')rfBand(+rf.dataset.v);else if(k==='win')rfPick(rf.dataset.v);else if(k==='tie')rfPick('tie');else if(k==='clear')rfClear();return}
   if(e.target.closest('[data-a="rank"]'))return rankings();
+  if(e.target.closest('[data-a="duel"]'))return duel();
+  const du=e.target.closest('[data-du]');if(du&&DU)return duPick(du.dataset.du);
   const g=e.target.closest('[data-go]');if(g){close();go(+g.dataset.go,false);return}
   const f=e.target.closest('[data-find]');if(f){const it=items.find(i=>i.id===f.dataset.find);if(it){close();if(tab!=='fav'||!it.fav){tab=it.kind;try{localStorage.setItem('lib.tab',tab)}catch(x){}}filter='all';L=[];render();go(L.indexOf(it),false)}return}
   const r=e.target.closest('.it[data-id]');if(r){const it=items.find(i=>i.id===r.dataset.id);if(it)detail(it);return}
@@ -1200,6 +1227,9 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .rc{width:34px;height:46px;border-radius:6px}
 .rr b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rs{font-weight:800;font-variant-numeric:tabular-nums}
+.rbh{display:flex;align-items:baseline;gap:8px;padding:12px 4px 2px;font-weight:800;font-size:15px;color:#fff}.rbh small{font-weight:500;font-size:12px;color:rgba(255,255,255,.55)}
+.rkl .insb{box-shadow:0 -3px 0 #fff}.rkl .insa{box-shadow:0 3px 0 #fff}
+.dub{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rh{display:grid;place-items:center;height:100%;font-size:20px;color:rgba(255,255,255,.55);touch-action:none;cursor:grab}
 @keyframes lvup{0%{filter:brightness(1)}20%{filter:brightness(1.9) saturate(1.4)}100%{filter:brightness(1)}}
 .tc.lvup .flip{animation:lvup 1.4s ease-out}
