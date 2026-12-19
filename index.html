@@ -52,7 +52,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bar);backdrop-filter:sa
     <button class="ib" id="srchBtn" aria-label="搜尋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
     <button class="ib" id="addBtn" aria-label="新增作品"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
-  <div class="ctl"><label class="flt"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">篩選</span><select id="flt"></select><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5l3.5 3.5 3.5-3.5"/></svg></label><label class="flt"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">排序</span><select id="srt"><option value="def">依狀態排序</option><option value="rate">依評分排序</option><option value="new">最近加入</option></select><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5l3.5 3.5 3.5-3.5"/></svg></label></div>
+  <div class="ctl"><label class="flt"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">篩選</span><select id="flt"></select><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5l3.5 3.5 3.5-3.5"/></svg></label><label class="flt"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">排序</span><select id="srt"><option value="def">依出版年份</option><option value="status">依狀態排序</option><option value="rate">依評分排序</option><option value="new">最近加入</option></select><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5l3.5 3.5 3.5-3.5"/></svg></label></div>
 </header>
 
 <style>
@@ -485,9 +485,9 @@ function info(){
   const it=L[ci()],el=$('info');
   if(!it){el.innerHTML='';el._h='';return}
   const [r0,rl0]=rar(it),k0=KINDS[it.kind];
-  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${it.rate>=4?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div>
+  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${it.rate>=4?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rrow"><div class="rate" role="group" aria-label="我的評分">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=it.rate?'on':''}" aria-label="評 ${n} 顆星" aria-pressed="${n<=it.rate}">★</button>`).join('')}</div><button class="hfav${it.fav?' on':''}" data-a3="fav" aria-pressed="${it.fav}" aria-label="${it.fav?'取消推薦':'推薦'}">${ICH}</button></div>
 <div class="rl">${it.rate?`${rar(it)[1]}卡 · 再點同一顆星可清除`:'點星星評分，四星以上會升級卡片'}</div>
-<div class="acts"><button data-a3="detail">${ICE}編輯</button><button class="${it.fav?'on':''}" data-a3="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已推薦':'推薦'}</button><button data-a3="note">${ICP}心得</button><button data-a3="zoom">${ICZ}放大</button></div>`;
+<div class="acts"><button data-a3="detail" aria-label="編輯">${ICE}</button><button data-a3="note" aria-label="寫心得">${ICP}</button><button data-a3="zoom" aria-label="放大檢視">${ICZ}</button></div>`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
 }
 function setStatus(it,v){
@@ -583,7 +583,7 @@ async function loadImgs(){
   await Promise.all([work(),work()]);imgRun=false;
 }
 try{tab=localStorage.getItem('lib.tab')||'book'}catch(e){}
-try{sort=localStorage.getItem('lib.sort')||'def';if(!['def','rate','new'].includes(sort))sort='def'}catch(e){}
+try{sort=localStorage.getItem('lib.sort')||'def';if(!['def','status','rate','new'].includes(sort))sort='def'}catch(e){}
 async function loadKind(kind){
   const p=await api('/api/list',{kind});
   return (p.items||[]).map((r,i)=>{const o=Object.assign({kind,tags:[]},r);o.title=o.title||'（未命名）';o.ord=i;return o});
@@ -627,7 +627,8 @@ function list(){
   const ct=it=>it.created||CT[it.id]||0;
   if(sort==='rate')return l.slice().sort((a,b)=>(b.rate||0)-(a.rate||0)||rk(a)-rk(b)||tl(a,b));
   if(sort==='new')return l.slice().sort((a,b)=>ct(b)-ct(a)||(a.ord||0)-(b.ord||0));
-  return l.slice().sort((a,b)=>rk(a)-rk(b)||(b.rate||0)-(a.rate||0)||(+b.wy||+b.year||0)-(+a.wy||+a.year||0)||tl(a,b));
+  if(sort==='status')return l.slice().sort((a,b)=>rk(a)-rk(b)||(b.rate||0)-(a.rate||0)||(+b.year||0)-(+a.year||0)||tl(a,b));
+  return l.slice().sort((a,b)=>(+b.year||0)-(+a.year||0)||(b.rate||0)-(a.rate||0)||tl(a,b));   // 預設：出版年份新到舊，沒年份排最後
 }
 function chips(){
   let c=[['all','全部'],['s:正在看','正在看'],['s:看完','看完'],['s:想看','想看（未收集）']];
@@ -691,7 +692,8 @@ function detail(it,from){
 <button class="btn2 nw" data-a="nwrite" id="nwb">＋ 寫心得</button></div>
 <div class="dlinks"><button class="btn2" data-a="cover"${busy?' disabled':''}>${busy?'正在處理封面…':IMG[it.id]?'換一張封面':'自動找封面'}</button>
 <button class="btn2" data-a="pcover"${busy?' disabled':''}>貼上圖片網址當封面</button>
-${/^https:\/\//.test(it.url||'')?`<a class="lnk" href="${esc(it.url)}" target="_blank" rel="noopener">在 Notion 開啟 ↗</a>`:''}</div>`);
+${/^https:\/\//.test(it.url||'')?`<a class="lnk" href="${esc(it.url)}" target="_blank" rel="noopener">在 Notion 開啟 ↗</a>`:''}
+<button class="lnk del" data-a="trash">刪除這部作品</button></div>`);
   if(keep!==null){$('ne').hidden=false;$('nwb').hidden=true;$('nta').value=keep}
   if(same)$('pan').scrollTop=sc;
   if(from&&!same&&!RM.matches){const mc=$('pan').querySelector('.mc');requestAnimationFrame(()=>{const r2=mc.getBoundingClientRect();if(!r2.width)return;const s=from.width/r2.width;
@@ -720,6 +722,7 @@ async function findCover(it){
   let r;
   try{r=await api('/api/cover-search',{kind:it.kind,title:it.title,year:it.year})}
   catch(e){return done('搜尋失敗：'+errText(e)[0])}
+  if(!it.year&&/^(19|20)\d\d$/.test(r.year||'')){const o=it.year;it.year=r.year;write(it,{Year:+r.year},()=>it.year=o,`已自動填入年份 ${r.year}`)}
   const all=(r.candidates||[]).filter(c=>c&&/^https:\/\//.test(c.url));
   let cands=all.filter(c=>!skip.includes(c.url));if(!cands.length&&all.length){skip.length=0;cands=all}
   let shown=0;
@@ -750,6 +753,14 @@ async function loadNote(it){
   try{const p=await api('/api/note',{id:it.id});NOTES[it.id]=noteHtml(p.blocks)}
   catch(e){if(NOTES[it.id]===undefined){const el=$('nt');if(el&&cur===it)el.innerHTML=`<p class="nt0">讀取失敗：${esc(errText(e)[0])}</p>`}return}
   const el=$('nt');if(el&&cur===it)el.innerHTML=NOTES[it.id]||'<p class="nt0">還沒有心得。</p>';refreshBack(it);
+}
+async function trashItem(it){
+  if(!confirm(`確定要刪除「${it.title}」嗎？\n會移到 Notion 的垃圾桶，30 天內可以在 Notion 復原。`))return;
+  const btn=document.querySelector('[data-a="trash"]');if(btn){btn.disabled=true;btn.textContent='刪除中…'}
+  try{await api('/api/trash',{id:it.id})}
+  catch(e){if(btn){btn.disabled=false;btn.textContent='刪除這部作品'}return toast('刪除失敗：'+errText(e)[0])}
+  const i=L.indexOf(it),nb=L[i+1]||L[i-1];focusId=nb?nb.id:null;
+  items=items.filter(x=>x!==it);dropImg(it.id);close();save();render();toast(`已刪除「${it.title}」，可在 Notion 垃圾桶復原`);
 }
 async function saveNote(it){
   const ta=$('nta'),txt=ta.value.trim();if(!txt)return;
@@ -873,6 +884,7 @@ $('sheet').onclick=e=>{
   if(!it||!mcp)return toast('尚未連上伺服器');
   if(it.id.startsWith('tmp'))return toast('還在新增中，請稍候');
   if(a==='nsave')return saveNote(it);
+  if(a==='trash')return trashItem(it);
   if(a==='cover'||a==='pcover'){if(finding)return toast('正在處理另一部作品的封面，請稍候');return a==='cover'?findCover(it):pasteCover(it)}
   if(a==='fav')toggleFav(it);
   if(a==='st')setStatus(it,b.dataset.v);
@@ -1000,10 +1012,15 @@ header{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 .rate button{width:40px;height:40px;font-size:27px;color:rgba(255,255,255,.22)}
 .rate button.on{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.45)}
 .rl{display:none}
-.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.acts button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:0;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:600}
-.acts svg{width:20px;height:20px}
-.acts .on{background:#fff;color:#e8456b}
+.rrow{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.rrow .rate{margin:0 0 0 -6px}
+.hfav{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);transition:transform .15s,background .2s,color .2s}
+.hfav svg{width:22px;height:22px}
+.hfav.on{background:#fff;color:#e8456b}
+.hfav:active{transform:scale(1.15)}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.acts button{justify-content:center;min-height:46px;padding:0;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:#fff}
+.acts svg{width:21px;height:21px}
 .lite .info{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(40,40,46,.7)}
 /* 快速捲軸：iOS 控制中心式膠囊，按住會變粗，填色跟著封面色 */
 .scrw{display:flex;align-items:center;gap:12px;padding:16px 26px 0}
@@ -1064,6 +1081,7 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .err{background:rgba(255,255,255,.1);border-left:0;border-radius:18px}
 .row>span em,.dinfo .zh,.hint,.ihint,.leg,.it small,.bh small{color:rgba(255,255,255,.5)}
 .lnk{color:#fff}
+.lnk.del{color:#ff6b6b;width:100%;margin-top:6px}
 </style>
 </body>
 </html>
