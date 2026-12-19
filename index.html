@@ -656,10 +656,13 @@ function overview(){
 
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2600)}
 
+// 改了推薦／狀態後，作品可能不再屬於目前的分類或篩選（例如在「推薦」取消推薦）：這時重排清單、焦點移到下一張
+function relist(it){const was=L.includes(it),now=list().includes(it);if(was===now)return false;
+  if(was){const i=L.indexOf(it),nb=L[i+1]||L[i-1];focusId=nb?nb.id:null}else focusId=it.id;render();return true}
 async function write(it,props,undo,label){
-  refresh(it);if(cur===it)detail(it);save();
+  if(!relist(it))refresh(it);if(cur===it)detail(it);save();
   try{await api('/api/update',{id:it.id,props});toast(label+'，已同步到 Notion')}
-  catch(e){undo();refresh(it);if(cur===it)detail(it);save();
+  catch(e){undo();if(!relist(it))refresh(it);if(cur===it)detail(it);save();
     const amb=e&&(e.code==='network'||e.code==='notion_error');
     toast(amb?'Notion 沒有回應，可能未儲存，請稍後重新載入確認':'同步失敗：'+errText(e)[0]);}
 }
