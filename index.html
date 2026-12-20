@@ -430,17 +430,13 @@ function cover(it){
 function card(it){const k=KINDS[it.kind];return `<button class="it ${rar(it)[0]}${it.fav?' lpick':''}" data-find="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p><small>${esc(k.n)} · ${esc(k.stL[it.status]||'')}</small></button>`}
 function noteBody(it){return NOTES[it.id]!==undefined?(NOTES[it.id]||'<p class="nt0">還沒有心得，按下方按鈕就能寫。</p>'):'<p class="nt0">載入中…</p>'}
 function artInner(it){const src=IMG[it.id],fx='<i class="ah"></i>';return src?`<img src="${src}" alt="">${fx}`:`<i class="pat" style="background-image:${patUrl(it.kind)}"></i><i class="ico" style="background-image:${patUrl(it.kind)}"></i><small>${LAT[it.kind]}</small>${fx}`}
-// 推薦卡簽名「LK」：手繪向量筆畫，用平頭鋼筆的做法（同一筆畫沿筆尖斜角重複描 9 次）做出粗細變化；滑到中間時一筆一筆寫出來
-const SIGP=["M96 34 C 96 10, 62 8, 60 30 C 58 54, 56 84, 36 108 C 28 118, 14 120, 14 111 C 14 101, 38 100, 58 106 C 84 113, 110 115, 128 106", "M156 24 C 152 52, 144 82, 130 116", "M206 26 C 186 42, 166 58, 146 70 C 166 68, 176 88, 186 104 C 198 122, 232 124, 262 100 C 276 88, 276 76, 264 80", "M30 134 C 110 124, 200 120, 292 106"],SIGD=[[0,.6],[.55,.22],[.74,.55],[1.2,.4]];
-const SIG=(()=>{const nib=n=>[...Array(n).keys()].map(i=>[i*.55,-i*.42]);
-  const g=(col,dx,dy,cls)=>SIGP.map((d,k)=>nib(k===3?4:9).map(([x,y])=>`<path class="${cls}" d="${d}" pathLength="1" stroke="${col}" stroke-width="${k===3?1.5:2.3}" transform="translate(${(x+dx).toFixed(2)} ${(y+dy).toFixed(2)})" style="--sd:${SIGD[k][0]}s;--sl:${SIGD[k][1]}s"/>`).join('')).join('');
-  return '<i class="lpsh"></i><svg class="sig" viewBox="0 0 310 150" aria-hidden="true"><defs><linearGradient id="sgG" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#b7842a"/><stop offset=".3" stop-color="#fff3c4"/><stop offset=".55" stop-color="#e2b04a"/><stop offset=".8" stop-color="#fff0b8"/><stop offset="1" stop-color="#a87a22"/></linearGradient></defs><g transform="skewX(-12) translate(24 0)" fill="none" stroke-linecap="round">'+g('rgba(30,18,4,.8)',.9,1.4,'ss')+g('url(#sgG)',0,0,'sw')+'</g></svg>'})();
-const AURA='<i class="lpa"></i><i class="lpr"></i>'+[[8,-4],[92,12],[-3,46],[103,70],[30,101],[78,97]].map(([x,y],i)=>`<b class="lps" style="left:${x}%;top:${y}%;--d:${(i*.55).toFixed(2)}s"></b>`).join('');
+// 推薦卡：香檳金細框＋左下角落款（Didot 斜體 LK／SELECTED），滑到中間時一道光澤掃過一次
+const SIG='<i class="lpsh"></i><div class="lpm" aria-hidden="true"><b>LK</b><i>SELECTED</i></div><i class="lpsn"></i>';
 const RIMS=[-2.4,-1.2,0,1.2,2.4].map(z=>`<i class="rim${z?'':' r0'}" style="--z:${z}px"></i>`).join('');
 function bigCard(it,n,total){
   const [r,rl]=rar(it),k=KINDS[it.kind],u=want(it);
   return `<div class="tc ${r}${u?' un':''}${it.fav?' lpick':''}" data-id="${esc(it.id)}">
-<div class="flip">${RIMS}${it.fav?AURA:''}
+<div class="flip">${RIMS}
 <div class="face front"><div class="in">
 <div class="art" style="background:${artBg(it)}">${artInner(it)}</div>
 ${it.fav?SIG:''}
@@ -777,7 +773,7 @@ function overview(){
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">總覽</h2><p class="shs">${esc(tab==='fav'?'推薦':KINDS[tab].n)}${filter!=='all'?'（篩選中）':''}共 ${L.length} 張卡，點一張就跳過去。</p>
 <div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${base.filter(i=>i.fav).length}</b><span>推薦</span></div></div>
 ${tab!=='fav'?'<button class="btn2 rkbtn" data-a="rank">🏆 排行榜（拖曳調整順序）</button>':''}
-<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 前 10%</span><span><i style="background:#c9d1da"></i>稀有 · 前 30%</span><span><i style="background:linear-gradient(135deg,#c9962e,#fff1bd,#c9962e)"></i>推薦 · 金框</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
+<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 前 10%</span><span><i style="background:#c9d1da"></i>稀有 · 前 30%</span><span><i style="background:linear-gradient(135deg,#a8977a,#f4ecdc,#a8977a)"></i>推薦 · 香檳金框</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
 <div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}${it.fav?' lpick':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
 }
 
@@ -1239,30 +1235,19 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .rkl .insb{box-shadow:0 -3px 0 #fff}.rkl .insa{box-shadow:0 3px 0 #fff}
 .dub{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rh{display:grid;place-items:center;height:100%;font-size:20px;color:rgba(255,255,255,.55);touch-action:none;cursor:grab}
-/* 推薦卡：金箔外框＋手寫簽名＋暖色光暈＋緞帶（疊在稀有度之上，外框以金色為準） */
-.tc.lpick .front{padding:4px;background:linear-gradient(135deg,#7a5a1c,#f7e08a 22%,#fff6cf 38%,#c9962e 55%,#fbe7a1 72%,#8a6420)}
-.tc.lpick .front .in{border-radius:18px;box-shadow:inset 0 0 0 1.5px rgba(255,240,190,.85)}
-.tc.lpick.center .front{box-shadow:0 0 0 1px rgba(255,236,180,.5),0 0 36px 6px rgba(255,210,130,.5),0 0 80px 16px rgba(255,160,200,.25),0 30px 60px rgba(0,0,0,.5)}
-.tc.lpick .lpsh{position:absolute;z-index:3;left:0;right:0;bottom:0;height:38%;background:linear-gradient(transparent,rgba(0,0,0,.5));pointer-events:none}
-.tc.lpick .sig{position:absolute;z-index:4;left:4px;bottom:4px;width:74%;pointer-events:none;overflow:visible}
-.tc.lpick.center .sig path{stroke-dasharray:1 1;stroke-dashoffset:1;animation:sigW var(--sl) cubic-bezier(.5,0,.4,1) forwards;animation-delay:calc(var(--sd) + .35s)}
-@keyframes sigW{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:reduce){.tc.lpick.center .sig path{animation:none;stroke-dashoffset:0}}
-.tc.lpick .ft span:first-child{color:#ffe7a3}
-/* 光暈特效（只在中間那張）：呼吸暖光＋沿金框繞圈的流光＋閃爍星芒；只用 opacity／transform 與小面積重繪，手機不卡 */
-@property --sa{syntax:'<angle>';inherits:false;initial-value:0deg}
-.tc.lpick .lpa,.tc.lpick .lpr,.tc.lpick .lps{position:absolute;pointer-events:none;display:none}
-.tc.lpick.center .lpa,.tc.lpick.center .lpr,.tc.lpick.center .lps{display:block}
-.tc.lpick .lpa{inset:-22px;border-radius:40px;transform:translateZ(-3px);background:radial-gradient(closest-side,rgba(255,214,140,.8),rgba(255,160,200,.4) 65%,transparent);filter:blur(14px);animation:auraB 3s ease-in-out infinite}
-@keyframes auraB{0%,100%{opacity:.6;transform:translateZ(-3px) scale(1)}50%{opacity:1;transform:translateZ(-3px) scale(1.05)}}
-.tc.lpick .lpr{inset:-3px;border-radius:25px;padding:4px;transform:translateZ(4.5px);background:conic-gradient(from var(--sa),transparent 0 55%,rgba(255,240,190,.35) 65%,#fff 76%,#ffe08a 80%,#ffb347 84%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ringR 3.2s linear infinite;filter:drop-shadow(0 0 6px #ffd36b) drop-shadow(0 0 12px rgba(255,190,90,.8))}
-@keyframes ringR{to{--sa:360deg}}
-.tc.lpick .lps{width:20px;height:20px;background:radial-gradient(circle,#fff 0 22%,#ffe9a8 45%,#ffc04d 75%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);transform:translate(-50%,-50%) translateZ(5px) scale(0);animation:spk 2.6s ease-in-out infinite;animation-delay:var(--d)}
-.tc.lpick .lps:nth-of-type(2n){width:14px;height:14px}
-@keyframes spk{0%,45%,100%{opacity:0;transform:translate(-50%,-50%) translateZ(5px) scale(0) rotate(0)}70%{opacity:1;transform:translate(-50%,-50%) translateZ(5px) scale(1) rotate(45deg)}}
-@media (prefers-reduced-motion:reduce){.tc.lpick .lpa,.tc.lpick .lpr{animation:none}.tc.lpick.center .lps{display:none}}
-.og .it.lpick .cv,.mc.lpick .mci{box-shadow:0 0 0 2px #e9c56a,0 0 14px rgba(255,210,130,.55)!important}
-.mc.lpick .mci{padding:0}
+/* 推薦卡（克制版）：低飽和香檳金細框＋內側髮絲線＋落款；唯一的動態是滑到中間時光澤掃過一次 */
+.tc.lpick .front{padding:3px;background:linear-gradient(135deg,#7d6f57,#d9cbb0 28%,#f4ecdc 42%,#a8977a 62%,#e8dcc4 80%,#7d6f57)}
+.tc.lpick .front .in{border-radius:19px;box-shadow:inset 0 0 0 .5px rgba(244,236,220,.55)}
+.tc.lpick .front .in::after{content:"";position:absolute;z-index:5;inset:6px;border-radius:14px;border:.5px solid rgba(244,236,220,.4);pointer-events:none}
+.tc.lpick .lpsh{position:absolute;z-index:3;left:0;right:0;bottom:0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.42));pointer-events:none}
+.tc.lpick .lpm{position:absolute;z-index:4;left:16px;bottom:15px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
+.tc.lpick .lpm b{font:italic 400 23px/1 "Didot","Bodoni 72","Bodoni MT",serif;letter-spacing:.06em;color:#f1e6cf}
+.tc.lpick .lpm i{font:500 7.5px/1 -apple-system,system-ui,sans-serif;letter-spacing:.34em;color:rgba(241,230,207,.82);font-style:normal;border-top:.5px solid rgba(241,230,207,.55);padding-top:4px}
+.tc.lpick .lpsn{position:absolute;z-index:5;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 38%,rgba(255,250,235,.14) 47%,rgba(255,250,235,.26) 50%,rgba(255,250,235,.14) 53%,transparent 62%) no-repeat;background-size:250% 100%;background-position:150% 0;opacity:0}
+.tc.lpick.center .lpsn{animation:lpSheen 1.8s cubic-bezier(.4,0,.2,1) .25s both}
+@keyframes lpSheen{0%{opacity:1;background-position:150% 0}100%{opacity:1;background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){.tc.lpick.center .lpsn{animation:none}}
+.og .it.lpick .cv,.mc.lpick .mci{box-shadow:0 0 0 1.5px #d9cbb0,0 6px 16px rgba(0,0,0,.35)!important}
 @keyframes lvup{0%{filter:brightness(1)}20%{filter:brightness(1.9) saturate(1.4)}100%{filter:brightness(1)}}
 .tc.lvup .flip{animation:lvup 1.4s ease-out}
 </style>
