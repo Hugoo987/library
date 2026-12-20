@@ -427,16 +427,17 @@ function cover(it){
   const src=IMG[it.id];
   return `<div class="cv" style="background:${artBg(it)}"><div class="gen"><b>${esc(it.title)}</b></div>${src?`<img src="${src}" alt="">`:''}${it.fav?'<span class="hrt" aria-label="推薦">♥</span>':''}</div>`;
 }
-function card(it){const k=KINDS[it.kind];return `<button class="it ${rar(it)[0]}" data-find="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p><small>${esc(k.n)} · ${esc(k.stL[it.status]||'')}</small></button>`}
+function card(it){const k=KINDS[it.kind];return `<button class="it ${rar(it)[0]}${it.fav?' lpick':''}" data-find="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p><small>${esc(k.n)} · ${esc(k.stL[it.status]||'')}</small></button>`}
 function noteBody(it){return NOTES[it.id]!==undefined?(NOTES[it.id]||'<p class="nt0">還沒有心得，按下方按鈕就能寫。</p>'):'<p class="nt0">載入中…</p>'}
 function artInner(it){const src=IMG[it.id],fx='<i class="ah"></i>';return src?`<img src="${src}" alt="">${fx}`:`<i class="pat" style="background-image:${patUrl(it.kind)}"></i><i class="ico" style="background-image:${patUrl(it.kind)}"></i><small>${LAT[it.kind]}</small>${fx}`}
 const RIMS=[-2.4,-1.2,0,1.2,2.4].map(z=>`<i class="rim${z?'':' r0'}" style="--z:${z}px"></i>`).join('');
 function bigCard(it,n,total){
   const [r,rl]=rar(it),k=KINDS[it.kind],u=want(it);
-  return `<div class="tc ${r}${u?' un':''}" data-id="${esc(it.id)}">
+  return `<div class="tc ${r}${u?' un':''}${it.fav?' lpick':''}" data-id="${esc(it.id)}">
 <div class="flip">${RIMS}
 <div class="face front"><div class="in">
 <div class="art" style="background:${artBg(it)}">${artInner(it)}</div>
+${it.fav?'<div class="rib">LEE\'S PICK</div><span class="sig">Lee</span>':''}
 <div class="th"><b>${esc(it.title)}</b><i class="tsc">${sc(it)!=null&&!u?fmt(sc(it)):''}</i></div>
 <div class="bot"><div class="strip" style="--kc:${KC[it.kind]}"><span class="kd">${esc(k.n)}${it.year?' · '+esc(it.year):''}</span><span class="rk">${u?'未收集':rl}</span></div>
 <div class="ft"><span>${it.fav?'♥ 推薦':''}</span><span>No.${String(n+1).padStart(3,'0')} / ${total}</span></div></div>
@@ -770,8 +771,8 @@ function overview(){
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">總覽</h2><p class="shs">${esc(tab==='fav'?'推薦':KINDS[tab].n)}${filter!=='all'?'（篩選中）':''}共 ${L.length} 張卡，點一張就跳過去。</p>
 <div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${base.filter(i=>i.fav).length}</b><span>推薦</span></div></div>
 ${tab!=='fav'?'<button class="btn2 rkbtn" data-a="rank">🏆 排行榜（拖曳調整順序）</button>':''}
-<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 前 10%</span><span><i style="background:#c9d1da"></i>稀有 · 前 30%</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
-<div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
+<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 前 10%</span><span><i style="background:#c9d1da"></i>稀有 · 前 30%</span><span><i style="background:linear-gradient(135deg,#c9962e,#fff1bd,#c9962e)"></i>推薦 · 金框</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
+<div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}${it.fav?' lpick':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
 }
 
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2600)}
@@ -795,7 +796,7 @@ function detail(it,from){
   const meta=[k.n,it.author,...yrs(it)].filter(Boolean).join(' · ');
   const busy=finding===it.id;
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button>
-<div class="dtop"><button class="mc ${r}${u?' un':''}" data-a="zoom" aria-label="放大檢視卡片"><div class="mci"><div class="art" style="background:${artBg(it)}">${artInner(it)}</div></div></button>
+<div class="dtop"><button class="mc ${r}${u?' un':''}${it.fav?' lpick':''}" data-a="zoom" aria-label="放大檢視卡片"><div class="mci"><div class="art" style="background:${artBg(it)}">${artInner(it)}</div></div></button>
 <div class="dinfo"><small>${LAT[it.kind]}</small><h2>${esc(it.title)}</h2><div class="meta">${esc(meta)}</div><span class="rb ${r}">${u?'未收集':rl+'卡'}</span><div class="meta zh">點左邊的卡片可以放大把玩</div>${IMGERR[it.id]?`<div class="meta">封面無法載入（${esc(IMGERR[it.id])}）</div>`:''}</div></div>
 <button class="fav" data-a="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已推薦':'推薦這張卡'}</button>
 <div class="row"><span>收藏狀態<em>「想看」的卡算未收集</em></span><div class="seg">${k.st.map(s=>`<button data-a="st" data-v="${esc(s)}" aria-pressed="${s===it.status}">${esc(k.stL[s])}</button>`).join('')}</div></div>
@@ -1232,6 +1233,16 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .rkl .insb{box-shadow:0 -3px 0 #fff}.rkl .insa{box-shadow:0 3px 0 #fff}
 .dub{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rh{display:grid;place-items:center;height:100%;font-size:20px;color:rgba(255,255,255,.55);touch-action:none;cursor:grab}
+/* 推薦卡：金箔外框＋手寫簽名＋暖色光暈＋緞帶（疊在稀有度之上，外框以金色為準） */
+.tc.lpick .front{padding:4px;background:linear-gradient(135deg,#7a5a1c,#f7e08a 22%,#fff6cf 38%,#c9962e 55%,#fbe7a1 72%,#8a6420)}
+.tc.lpick .front .in{border-radius:18px;box-shadow:inset 0 0 0 1.5px rgba(255,240,190,.85)}
+.tc.lpick.center .front{box-shadow:0 0 0 1px rgba(255,236,180,.5),0 0 36px 6px rgba(255,210,130,.5),0 0 80px 16px rgba(255,160,200,.25),0 30px 60px rgba(0,0,0,.5)}
+.tc.lpick .rib{position:absolute;z-index:4;top:16px;right:-40px;width:150px;transform:rotate(38deg);text-align:center;padding:5px 0;background:linear-gradient(90deg,#b8862a,#fff0b8 50%,#b8862a);color:#4a3308;font-size:11px;font-weight:900;letter-spacing:2px;box-shadow:0 3px 8px rgba(0,0,0,.35);pointer-events:none}
+.tc.lpick .sig{position:absolute;z-index:4;right:14px;bottom:14px;font:italic 600 34px "Snell Roundhand","Brush Script MT","Apple Chancery",cursive;color:#ffe7a3;text-shadow:0 1px 0 #6b4c12,0 0 10px rgba(255,210,120,.85);transform:rotate(-8deg);pointer-events:none}
+.tc.lpick .ft span:first-child{color:#ffe7a3}
+.tc.lpick:not(:has(.art img)) .sig{bottom:64px}
+.og .it.lpick .cv,.mc.lpick .mci{box-shadow:0 0 0 2px #e9c56a,0 0 14px rgba(255,210,130,.55)!important}
+.mc.lpick .mci{padding:0}
 @keyframes lvup{0%{filter:brightness(1)}20%{filter:brightness(1.9) saturate(1.4)}100%{filter:brightness(1)}}
 .tc.lvup .flip{animation:lvup 1.4s ease-out}
 </style>
