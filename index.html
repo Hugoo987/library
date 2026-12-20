@@ -430,14 +430,17 @@ function cover(it){
 function card(it){const k=KINDS[it.kind];return `<button class="it ${rar(it)[0]}${it.fav?' lpick':''}" data-find="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p><small>${esc(k.n)} · ${esc(k.stL[it.status]||'')}</small></button>`}
 function noteBody(it){return NOTES[it.id]!==undefined?(NOTES[it.id]||'<p class="nt0">還沒有心得，按下方按鈕就能寫。</p>'):'<p class="nt0">載入中…</p>'}
 function artInner(it){const src=IMG[it.id],fx='<i class="ah"></i>';return src?`<img src="${src}" alt="">${fx}`:`<i class="pat" style="background-image:${patUrl(it.kind)}"></i><i class="ico" style="background-image:${patUrl(it.kind)}"></i><small>${LAT[it.kind]}</small>${fx}`}
+// 推薦卡簽名「LK」：Zapfino 字形轉成的向量路徑（iPhone 沒有這個字型），燙金漸層
+const SIG='<svg class="sig" viewBox="-8 -476 1270 654" aria-hidden="true"><defs><linearGradient id="sgG" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="#a87a22"/><stop offset=".35" stop-color="#fff4c4"/><stop offset=".55" stop-color="#e6b84f"/><stop offset=".75" stop-color="#fff1bd"/><stop offset="1" stop-color="#b8862a"/></linearGradient></defs><path fill="url(#sgG)" d="M448 -436Q442 -438 434.5 -439.0Q427 -440 416 -440Q397 -440 387.0 -428.0Q377 -416 366 -402Q353 -384 339.0 -362.5Q325 -341 314 -321Q304 -304 290.5 -280.5Q277 -257 262.0 -230.5Q247 -204 231.5 -177.0Q216 -150 202 -126Q178 -86 153.5 -63.5Q129 -41 102 -26Q96 -23 95.0 -20.0Q94 -17 103 -17Q131 -20 170.0 -23.0Q209 -26 246.5 -28.5Q284 -31 314.0 -33.0Q344 -35 356 -35Q361 -35 369 -35Q378 -35 387.0 -34.5Q396 -34 404.0 -33.5Q412 -33 416 -32Q432 -28 432 -18Q432 -13 427.5 1.5Q423 16 419 24Q417 24 417 20Q417 15 415.5 10.0Q414 5 408 3Q393 -3 374.0 -6.0Q355 -9 335.0 -10.5Q315 -12 296.0 -12.5Q277 -13 260 -13Q202 -13 162.5 -11.0Q123 -9 96.0 -6.0Q69 -3 52.0 0.5Q35 4 22 8Q18 7 15.0 3.5Q12 0 12 -3Q12 -9 20 -9Q38 -9 52.0 -11.0Q66 -13 76 -19Q92 -29 106.5 -46.5Q121 -64 142 -99Q163 -134 186.5 -176.0Q210 -218 233.5 -261.5Q257 -305 280.0 -346.5Q303 -388 322 -420Q324 -425 328.5 -427.5Q333 -430 338 -432Q359 -440 390.5 -445.0Q422 -450 447 -450Q452 -448 451.5 -443.0Q451 -438 448 -436Z M420.7 20Q414.7 20 414.7 17Q429.7 -1 451.2 -31.5Q472.7 -62 497.7 -102Q520.8 -139 544.8 -180.0Q568.8 -221 592.3 -263.0Q615.8 -305 636.8 -346.0Q657.8 -387 675.8 -424Q675.8 -425 676.3 -425.5Q676.8 -426 676.8 -427Q676.8 -430 671.8 -430Q644.8 -430 616.8 -427.0Q588.8 -424 565.8 -424Q554.8 -424 554.8 -430Q554.8 -431 556.8 -435.5Q558.8 -440 561.3 -444.5Q563.8 -449 566.8 -452.5Q569.8 -456 571.8 -456Q571.8 -448 581.8 -445Q589.8 -443 605.8 -441.5Q621.8 -440 633.8 -439Q638.8 -439 645.3 -438.5Q651.8 -438 659.8 -438Q690.8 -438 717.8 -439.0Q744.8 -440 784.8 -443Q787.8 -438 783.8 -434Q778.8 -434 766.3 -433.5Q753.8 -433 744.8 -432Q737.8 -432 732.8 -424Q706.8 -383 677.3 -334.0Q647.8 -285 610.8 -223Q606.8 -216 609.3 -214.5Q611.8 -213 616.8 -217Q668.8 -248 718.8 -279.5Q768.8 -311 810.8 -339Q820.8 -345 846.8 -362.5Q872.8 -380 900.3 -398.5Q927.8 -417 950.3 -432.0Q972.8 -447 976.8 -448H980.8Q985.8 -445 992.3 -443.0Q998.8 -441 1005.8 -439Q1006.8 -436 1004.8 -434Q997.8 -432 983.8 -425.0Q969.8 -418 944.3 -404.0Q918.8 -390 880.8 -367.5Q842.8 -345 787.8 -311Q757.8 -292 724.8 -270.5Q691.8 -249 659.8 -226Q655.8 -223 655.8 -220Q696.8 -165 751.8 -97.5Q806.8 -30 891.8 49Q922.8 78 947.8 97.0Q972.8 116 996.3 127.0Q1019.8 138 1042.3 143.0Q1064.8 148 1091.8 148Q1132.8 148 1171.3 137.5Q1209.8 127 1233.8 110Q1241.8 105 1241.8 112Q1241.8 114 1237.8 117Q1209.8 135 1165.3 146.5Q1120.8 158 1072.8 158Q1042.8 158 1008.8 151.0Q974.8 144 936.8 126.0Q898.8 108 857.8 76.5Q816.8 45 772.8 -4Q731.8 -50 688.8 -102.0Q645.8 -154 608.8 -204Q605.8 -209 604.3 -208.5Q602.8 -208 597.8 -201Q568.8 -153 544.8 -109.5Q520.8 -66 496.7 -23Q492.7 -17 490.2 -9.5Q487.7 -2 486.7 2Q481.7 1 476.2 0.5Q470.7 0 466.7 0Q452.7 0 439.7 7.0Q426.7 14 420.7 20Z"/></svg>';
+const AURA='<i class="lpa"></i><i class="lpr"></i>'+[[8,-4],[92,12],[-3,46],[103,70],[30,101],[78,97]].map(([x,y],i)=>`<b class="lps" style="left:${x}%;top:${y}%;--d:${(i*.55).toFixed(2)}s"></b>`).join('');
 const RIMS=[-2.4,-1.2,0,1.2,2.4].map(z=>`<i class="rim${z?'':' r0'}" style="--z:${z}px"></i>`).join('');
 function bigCard(it,n,total){
   const [r,rl]=rar(it),k=KINDS[it.kind],u=want(it);
   return `<div class="tc ${r}${u?' un':''}${it.fav?' lpick':''}" data-id="${esc(it.id)}">
-<div class="flip">${RIMS}
+<div class="flip">${RIMS}${it.fav?AURA:''}
 <div class="face front"><div class="in">
 <div class="art" style="background:${artBg(it)}">${artInner(it)}</div>
-${it.fav?'<div class="rib">LEE\'S PICK</div><span class="sig">Lee</span>':''}
+${it.fav?SIG:''}
 <div class="th"><b>${esc(it.title)}</b><i class="tsc">${sc(it)!=null&&!u?fmt(sc(it)):''}</i></div>
 <div class="bot"><div class="strip" style="--kc:${KC[it.kind]}"><span class="kd">${esc(k.n)}${it.year?' · '+esc(it.year):''}</span><span class="rk">${u?'未收集':rl}</span></div>
 <div class="ft"><span>${it.fav?'♥ 推薦':''}</span><span>No.${String(n+1).padStart(3,'0')} / ${total}</span></div></div>
@@ -1237,10 +1240,21 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .tc.lpick .front{padding:4px;background:linear-gradient(135deg,#7a5a1c,#f7e08a 22%,#fff6cf 38%,#c9962e 55%,#fbe7a1 72%,#8a6420)}
 .tc.lpick .front .in{border-radius:18px;box-shadow:inset 0 0 0 1.5px rgba(255,240,190,.85)}
 .tc.lpick.center .front{box-shadow:0 0 0 1px rgba(255,236,180,.5),0 0 36px 6px rgba(255,210,130,.5),0 0 80px 16px rgba(255,160,200,.25),0 30px 60px rgba(0,0,0,.5)}
-.tc.lpick .rib{position:absolute;z-index:4;top:16px;right:-40px;width:150px;transform:rotate(38deg);text-align:center;padding:5px 0;background:linear-gradient(90deg,#b8862a,#fff0b8 50%,#b8862a);color:#4a3308;font-size:11px;font-weight:900;letter-spacing:2px;box-shadow:0 3px 8px rgba(0,0,0,.35);pointer-events:none}
-.tc.lpick .sig{position:absolute;z-index:4;right:14px;bottom:14px;font:italic 600 34px "Snell Roundhand","Brush Script MT","Apple Chancery",cursive;color:#ffe7a3;text-shadow:0 1px 0 #6b4c12,0 0 10px rgba(255,210,120,.85);transform:rotate(-8deg);pointer-events:none}
+.tc.lpick .sig{position:absolute;z-index:4;right:12px;bottom:12px;width:36%;transform:rotate(-8deg);transform-origin:right bottom;filter:drop-shadow(0 1px 0 rgba(70,45,8,.9)) drop-shadow(0 0 6px rgba(255,205,110,.7));pointer-events:none}
 .tc.lpick .ft span:first-child{color:#ffe7a3}
-.tc.lpick:not(:has(.art img)) .sig{bottom:64px}
+.tc.lpick:not(:has(.art img)) .sig{bottom:62px}
+/* 光暈特效（只在中間那張）：呼吸暖光＋沿金框繞圈的流光＋閃爍星芒；只用 opacity／transform 與小面積重繪，手機不卡 */
+@property --sa{syntax:'<angle>';inherits:false;initial-value:0deg}
+.tc.lpick .lpa,.tc.lpick .lpr,.tc.lpick .lps{position:absolute;pointer-events:none;display:none}
+.tc.lpick.center .lpa,.tc.lpick.center .lpr,.tc.lpick.center .lps{display:block}
+.tc.lpick .lpa{inset:-22px;border-radius:40px;transform:translateZ(-3px);background:radial-gradient(closest-side,rgba(255,214,140,.8),rgba(255,160,200,.4) 65%,transparent);filter:blur(14px);animation:auraB 3s ease-in-out infinite}
+@keyframes auraB{0%,100%{opacity:.6;transform:translateZ(-3px) scale(1)}50%{opacity:1;transform:translateZ(-3px) scale(1.05)}}
+.tc.lpick .lpr{inset:-3px;border-radius:25px;padding:4px;transform:translateZ(4.5px);background:conic-gradient(from var(--sa),transparent 0 55%,rgba(255,240,190,.35) 65%,#fff 76%,#ffe08a 80%,#ffb347 84%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ringR 3.2s linear infinite;filter:drop-shadow(0 0 6px #ffd36b) drop-shadow(0 0 12px rgba(255,190,90,.8))}
+@keyframes ringR{to{--sa:360deg}}
+.tc.lpick .lps{width:20px;height:20px;background:radial-gradient(circle,#fff 0 22%,#ffe9a8 45%,#ffc04d 75%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);transform:translate(-50%,-50%) translateZ(5px) scale(0);animation:spk 2.6s ease-in-out infinite;animation-delay:var(--d)}
+.tc.lpick .lps:nth-of-type(2n){width:14px;height:14px}
+@keyframes spk{0%,45%,100%{opacity:0;transform:translate(-50%,-50%) translateZ(5px) scale(0) rotate(0)}70%{opacity:1;transform:translate(-50%,-50%) translateZ(5px) scale(1) rotate(45deg)}}
+@media (prefers-reduced-motion:reduce){.tc.lpick .lpa,.tc.lpick .lpr{animation:none}.tc.lpick.center .lps{display:none}}
 .og .it.lpick .cv,.mc.lpick .mci{box-shadow:0 0 0 2px #e9c56a,0 0 14px rgba(255,210,130,.55)!important}
 .mc.lpick .mci{padding:0}
 @keyframes lvup{0%{filter:brightness(1)}20%{filter:brightness(1.9) saturate(1.4)}100%{filter:brightness(1)}}
