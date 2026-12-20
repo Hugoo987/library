@@ -100,15 +100,9 @@ main{position:relative;z-index:1;max-width:1100px;margin:auto;padding:10px 0 cal
 .ft{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#C2CCDC}
 .ft span:last-child{font-family:var(--latin);letter-spacing:1px}
 .stamp{position:absolute;right:14px;top:50px;padding:3px 10px;border:1.5px solid rgba(220,230,245,.75);border-radius:6px;font-size:13px;font-weight:700;color:#EEF2F8;transform:rotate(8deg);background:rgba(12,18,32,.6);z-index:4}
-.ah{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;opacity:calc(.3 + var(--gl,.35) * .5)}
-.ah::before{content:"";position:absolute;left:-100%;top:-100%;width:300%;height:300%;transform:translate3d(calc(var(--bp,0) * -16%),calc(var(--bq,0) * -10%),0)}
-.holo .ah{mix-blend-mode:color-dodge;opacity:calc(.22 + var(--gl,.35) * .5)}
-.holo .ah::before{background:repeating-linear-gradient(118deg,#ff7eb3 0%,#ffe07e 4%,#7effd1 8%,#7ec8ff 12%,#c98bff 16%,#ff7eb3 20%)}
-.silver .ah::before{background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.45) 49%,rgba(255,255,255,.75) 50%,rgba(255,255,255,.45) 51%,transparent 58%)}
-.bronze .ah{opacity:calc(.2 + var(--gl,.35) * .4)}
-.bronze .ah::before{background:linear-gradient(115deg,transparent 44%,rgba(255,214,170,.55) 50%,transparent 56%)}
-.tc:not(.center) .ah,.un .ah{display:none}
-.center .ah::before{will-change:transform}
+.ah,.ag{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.ah{z-index:2}.ag{z-index:3}
+.tc:not(.center) .ah,.un .ah,.tc:not(.center) .ag,.un .ag,.mc .ah,.mc .ag{display:none}
 .back .in{padding:10px 12px 10px;gap:9px;background:linear-gradient(180deg,#1B2645,#121B31 65%,#0E1528)}
 .bpat{position:absolute;inset:0;z-index:-1;opacity:.05;background-size:46px 46px;background-position:center;pointer-events:none}
 .bh{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:6px;border-bottom:1px solid transparent;border-image:linear-gradient(90deg,rgba(220,230,245,.05),rgba(220,230,245,.55),rgba(220,230,245,.05)) 1}
@@ -319,7 +313,7 @@ const KINDS={
   drama:{n:'影集',st:['Wishlist','Watching','Watched'],stL:{Wishlist:'想看',Watching:'正在看',Watched:'看完'}},
   movie:{n:'電影',st:['Wishlist','Watching','Watched'],stL:{Wishlist:'想看',Watching:'正在看',Watched:'看完'}}
 };
-const TABS=[['book','書籍','M5 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H5zM19 4h-6a3 3 0 0 0-3 3'],['anime','動畫','M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z'],['drama','影集','M3 7h18v11H3zM8 21h8M8 3l4 4 4-4'],['movie','電影','M4 5h16v14H4zM4 9h16M8 5v4M12 5v4M16 5v4'],['fav','推薦','M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z']];
+const TABS=[['book','書籍','M5 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H5zM19 4h-6a3 3 0 0 0-3 3'],['anime','動畫','M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z'],['drama','影集','M3 7h18v11H3zM8 21h8M8 3l4 4 4-4'],['movie','電影','M4 5h16v14H4zM4 9h16M8 5v4M12 5v4M16 5v4'],['fav','收藏','M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z']];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mcp=null,items=[],tab='book',filter='all',sort='def',loading=true;
@@ -394,17 +388,24 @@ const sc=it=>it.score!=null&&it.score!==''&&isFinite(it.score)?+it.score:(it.rat
 const sc2star=v=>v==null?0:v>=8.5?5:v>=7?4:v>=5?3:v>=3?2:1;
 const fmt=v=>v==null?'':(Math.round(v*10)/10).toFixed(1);
 const RK={};
+// 參加排名：同一類「看完」且有分數；至少 5 部才分級（頂級＝第 1 名、傳說＝接下來 10%（1～5 張）、稀有＝再 20%）
+const done=it=>KINDS[it.kind].st[2]===it.status;
+const MINR=5;
 function ranks(kind){
-  const pool=items.filter(i=>i.kind===kind&&!want(i)&&sc(i)!=null);
+  const pool=items.filter(i=>i.kind===kind&&done(i)&&sc(i)!=null);
   const sig=pool.map(i=>i.id+':'+sc(i)+(i.fav?'f':'')).join(',');
   if(RK[kind]&&RK[kind].sig===sig)return RK[kind];
   pool.sort((a,b)=>sc(b)-sc(a)||(b.fav-a.fav)||(b.rate||0)-(a.rate||0)||String(a.title).localeCompare(String(b.title),'zh-Hant'));
-  const n=pool.length,nh=n?Math.min(5,Math.max(1,Math.round(n*.1))):0,ns=Math.round(n*.2),pos={};
+  const n=pool.length,ok=n>=MINR,nt=ok?1:0,nh=ok?Math.min(5,Math.max(1,Math.round(n*.1))):0,ns=ok?Math.round(n*.2):0,pos={};
   pool.forEach((x,i)=>pos[x.id]=i);
-  return RK[kind]={sig,pool,pos,nh,ns};
+  return RK[kind]={sig,pool,pos,nt,nh,ns};
 }
 function rankOf(it){const r=ranks(it.kind),i=r.pos[it.id];return i==null?null:{i,n:r.pool.length}}
-function rar(it){const r=ranks(it.kind),i=r.pos[it.id];return i==null?['bronze','普通']:i<r.nh?['holo','傳說']:i<r.nh+r.ns?['silver','稀有']:['bronze','普通']}
+// 等級：收藏（看完＋愛心，最高）＞頂級＞傳說＞稀有＞普通；想看＝未收集（另用 want() 判斷）
+const TIER={coll:'收藏',top:'頂級',holo:'傳說',silver:'稀有',bronze:'普通'};
+const SYM={coll:'♥',top:'★★★',holo:'★★',silver:'★',bronze:'●'};
+function rankTier(it){const r=ranks(it.kind),i=r.pos[it.id];return i==null?'bronze':i<r.nt?'top':i<r.nt+r.nh?'holo':i<r.nt+r.nh+r.ns?'silver':'bronze'}
+function rar(it){const t=it.fav&&done(it)?'coll':rankTier(it);return [t,TIER[t]]}
 const rkTxt=it=>{const r=rankOf(it);return r?`${KINDS[it.kind].n} #${r.i+1} / ${r.n}`:''};
 function want(it){return KINDS[it.kind].st[0]===it.status}
 const KB={book:[214,38],anime:[160,34],drama:[332,32],movie:[34,40]};
@@ -425,24 +426,41 @@ function sampleCol(it){
 }
 function cover(it){
   const src=IMG[it.id];
-  return `<div class="cv" style="background:${artBg(it)}"><div class="gen"><b>${esc(it.title)}</b></div>${src?`<img src="${src}" alt="">`:''}${it.fav?'<span class="hrt" aria-label="推薦">♥</span>':''}</div>`;
+  return `<div class="cv" style="background:${artBg(it)}"><div class="gen"><b>${esc(it.title)}</b></div>${src?`<img src="${src}" alt="">`:''}${it.fav?'<span class="hrt" aria-label="收藏">♥</span>':''}</div>`;
 }
-function card(it){const k=KINDS[it.kind];return `<button class="it ${rar(it)[0]}${it.fav?' lpick':''}" data-find="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p><small>${esc(k.n)} · ${esc(k.stL[it.status]||'')}</small></button>`}
+function card(it){const k=KINDS[it.kind];return `<button class="it ${rar(it)[0]}" data-find="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p><small>${esc(k.n)} · ${esc(k.stL[it.status]||'')}</small></button>`}
 function noteBody(it){return NOTES[it.id]!==undefined?(NOTES[it.id]||'<p class="nt0">還沒有心得，按下方按鈕就能寫。</p>'):'<p class="nt0">載入中…</p>'}
-function artInner(it){const src=IMG[it.id],fx='<i class="ah"></i>';return src?`<img src="${src}" alt="">${fx}`:`<i class="pat" style="background-image:${patUrl(it.kind)}"></i><i class="ico" style="background-image:${patUrl(it.kind)}"></i><small>${LAT[it.kind]}</small>${fx}`}
-// 推薦卡：香檳金細框＋左下角落款（Didot 斜體 LK／SELECTED），滑到中間時一道光澤掃過一次
-const SIG='<i class="lpsh"></i><div class="lpm" aria-hidden="true"><b>LK</b><i>SELECTED</i></div><i class="lpsn"></i>';
+function artInner(it){const src=IMG[it.id],fx='<i class="ah"></i><i class="ag"></i>';return src?`<img src="${src}" alt="">${fx}`:`<i class="pat" style="background-image:${patUrl(it.kind)}"></i><i class="ico" style="background-image:${patUrl(it.kind)}"></i><small>${LAT[it.kind]}</small>${fx}`}
+// 收藏卡落款（右下角 Didot 斜體 LK／COLLECTION）
+const SIG='<div class="lpm" aria-hidden="true"><b>LK</b><i>COLLECTION</i></div>';
+// 閃卡紋理（自己用 canvas 畫，開啟時畫一次存成 CSS 變數）：--glitter 閃粉、--illusion 幻影波紋、--geometric 幾何紋
+// 卡面層次與混色手法參考 simeydotme/pokemon-cards-css（GPL-3.0）的做法重寫，未複製其程式碼與圖片
+(function fxTex(){try{
+  let sd=7;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const mk=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return `url(${c.toDataURL()})`};
+  const glitter=mk(256,256,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){const v=Math.floor(40+R()*215),r=.4+R()*R()*1.8;c.fillStyle=`rgb(${v},${v},${v})`;c.beginPath();c.arc(R()*w,R()*h,r,0,7);c.fill()}
+    for(let i=0;i<22;i++){const x=R()*w,y=R()*h,l=2+R()*4;c.strokeStyle='#fff';c.lineWidth=.8;c.beginPath();c.moveTo(x-l,y);c.lineTo(x+l,y);c.moveTo(x,y-l);c.lineTo(x,y+l);c.stroke()}});
+  const illusion=mk(300,300,(c,w,h)=>{const im=c.createImageData(w,h),P=[[60,80,1],[240,210,-1],[150,-40,1]];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let f=0;for(const [cx,cy,sg] of P){const d=Math.hypot(x-cx,y-cy);f+=sg*Math.atan2(y-cy,x-cx)*6+d*.12}
+      const v=Math.sin(f+Math.sin(x/37)*1.5)>0?255:0,k=(y*w+x)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
+    c.putImageData(im,0,0)});
+  const geometric=mk(240,240,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h);c.fillStyle='#fff';const n=8,s=w/n;
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const hz=(i*3+j*5+(i*j)%3)%2===0;for(let k=0;k<3;k++){const o=s*(.15+k*.28);hz?c.fillRect(i*s,j*s+o,s,s*.14):c.fillRect(i*s+o,j*s,s*.14,s)}}
+    c.save();c.translate(w/2,h/2);c.rotate(Math.PI/4);c.restore()});
+  const st=document.documentElement.style;st.setProperty('--glitter',glitter);st.setProperty('--illusion',illusion);st.setProperty('--geometric',geometric);
+}catch(x){}})();
 const RIMS=[-2.4,-1.2,0,1.2,2.4].map(z=>`<i class="rim${z?'':' r0'}" style="--z:${z}px"></i>`).join('');
 function bigCard(it,n,total){
   const [r,rl]=rar(it),k=KINDS[it.kind],u=want(it);
-  return `<div class="tc ${r}${u?' un':''}${it.fav?' lpick':''}" data-id="${esc(it.id)}">
+  return `<div class="tc ${r}${u?' un':''}" data-id="${esc(it.id)}">
 <div class="flip">${RIMS}
 <div class="face front"><div class="in">
 <div class="art" style="background:${artBg(it)}">${artInner(it)}</div>
-${it.fav?SIG:''}
+${r==='coll'&&!u?SIG:''}${u?'':`<span class="sym">${SYM[r]}</span>`}
 <div class="th"><b>${esc(it.title)}</b><i class="tsc">${sc(it)!=null&&!u?fmt(sc(it)):''}</i></div>
 <div class="bot"><div class="strip" style="--kc:${KC[it.kind]}"><span class="kd">${esc(k.n)}${it.year?' · '+esc(it.year):''}</span><span class="rk">${u?'未收集':rl}</span></div>
-<div class="ft"><span>${it.fav?'♥ 推薦':''}</span><span>No.${String(n+1).padStart(3,'0')} / ${total}</span></div></div>
+<div class="ft"><span>${it.fav?'♥ 收藏':''}</span><span>No.${String(n+1).padStart(3,'0')} / ${total}</span></div></div>
 ${u?'<span class="stamp">未收集</span>':''}
 </div></div>
 <div class="face back"><div class="in">
@@ -454,7 +472,7 @@ ${u?'<span class="stamp">未收集</span>':''}
 <span class="brk">${u?'未收集':rl}</span></div></div>
 <div class="bst" role="group" aria-label="收藏狀態">${k.st.map(s=>`<button data-st="${esc(s)}" class="${s===it.status?'on':''}" aria-pressed="${s===it.status}">${esc(k.stL[s])}</button>`).join('')}</div>
 <div class="bn" data-note="${esc(it.id)}">${noteBody(it)}</div>
-<div class="bf"><button class="bk" data-a2="detail">✎ 寫心得</button><span class="bmk">${{holo:'◆ HOLO',silver:'◇ SILVER',bronze:'○ BRONZE'}[r]}</span></div>
+<div class="bf"><button class="bk" data-a2="detail">✎ 寫心得</button><span class="bmk">${{coll:'♥ COLLECTION',top:'★★★ TOP',holo:'★★ HOLO',silver:'★ RARE',bronze:'● COMMON'}[r]}</span></div>
 </div></div>
 </div></div>`;
 }
@@ -505,7 +523,7 @@ function info(){
   const it=L[ci()],el=$('info');
   if(!it){el.innerHTML='';el._h='';return}
   const [r0,rl0]=rar(it),k0=KINDS[it.kind];
-  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${r0!=='bronze'&&!want(it)?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rrow"><button class="scb" data-a3="rate">${sc(it)!=null&&!want(it)?`<b>${fmt(sc(it))}</b><span>${esc(rkTxt(it))}<br>點這裡重新評分</span>`:`<b class="no">☆</b><span>${want(it)?'看完後再來評分':'還沒評分<br>點這裡，比一比就有分數'}</span>`}</button><button class="hfav${it.fav?' on':''}" data-a3="fav" aria-pressed="${it.fav}" aria-label="${it.fav?'取消推薦':'推薦'}">${ICH}</button></div>
+  const h=`<div class="ih"><div><h2>${esc(it.title)}</h2><p>${esc([k0.n,k0.stL[it.status],it.author,...yrs(it)].filter(Boolean).join(' · '))}</p></div>${r0!=='bronze'&&!want(it)?`<span class="rk ${r0}">${rl0}</span>`:''}</div><div class="rrow"><button class="scb" data-a3="rate">${sc(it)!=null&&!want(it)?`<b>${fmt(sc(it))}</b><span>${esc(rkTxt(it))}<br>點這裡重新評分</span>`:`<b class="no">☆</b><span>${want(it)?'看完後再來評分':'還沒評分<br>點這裡，比一比就有分數'}</span>`}</button><button class="hfav${it.fav?' on':''}${!it.fav&&!done(it)?' off':''}" data-a3="fav" aria-pressed="${it.fav}" aria-label="${it.fav?'取消收藏':'收藏'}">${ICH}</button></div>
 <div class="acts"><button data-a3="detail" aria-label="編輯">${ICE}</button><button data-a3="note" aria-label="寫心得">${ICP}</button><button data-a3="zoom" aria-label="放大檢視">${ICZ}</button></div>`;
   if(el._h!==h){el._h=h;el.innerHTML=h}
 }
@@ -569,7 +587,7 @@ function rfPlace(p){const {it,B,bi}=RF;RF=null;B[bi].splice(p,0,it);close();comm
 function rfClear(){const it=RF.it;RF=null;close();commit(it.kind,bandsOf(it.kind,it),'已清除評分',null,it)}
 // 排名變動造成的升降級：本身升級＋最多一張被擠下去的
 function rarMsg(it,before,oldIn){
-  const nowR=rar(it)[1],ord={'傳說':2,'稀有':1,'普通':0};let m='';
+  const nowR=rar(it)[1],ord={'收藏':4,'頂級':3,'傳說':2,'稀有':1,'普通':0};let m='';
   if(ord[nowR]>ord[oldIn||'普通'])m+=`，晉升${nowR}卡！`;
   const down=ranks(it.kind).pool.find(x=>x!==it&&before[x.id]&&ord[rar(x)[1]]<ord[before[x.id]]);
   if(down)m+=`《${down.title}》降為${rar(down)[1]}`;
@@ -580,9 +598,9 @@ function lvUp(it,msg){if(!/晉升/.test(msg)||RM.matches)return;requestAnimation
 function rankings(){
   if(tab==='fav')return toast('請先切到某一類再看排行榜');
   const B=bandsOf(tab),r=ranks(tab);let k=0;cur=null;
-  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(KINDS[tab].n)}排行榜</h2><p class="shs">按住右邊的 ≡ 拖到想要的位置，可以跨區。前 ${r.nh} 名是傳說卡、接下來 ${r.ns} 名是稀有卡。</p>
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">${esc(KINDS[tab].n)}排行榜</h2><p class="shs">按住右邊的 ≡ 拖到想要的位置，可以跨區。${r.nt?`第 1 名是頂級卡、接下來 ${r.nh} 名傳說卡、${r.ns} 名稀有卡。`:`看完且評分的作品滿 ${MINR} 部才開始分級（目前 ${r.pool.length} 部）。`}這裡只列看完的作品。</p>
 ${r.pool.length>1?'<button class="btn2 rkbtn" data-a="duel">⚔️ 比一比校正順序</button>':''}
-<div class="rkl" id="rkl">${B.map((arr,bi)=>`<div class="rbh" data-band="${bi}">${BANDS[bi][0]} ${BANDS[bi][1]}<small>${BANDS[bi][2]}–${BANDS[bi][3]} 分 · ${arr.length} 部</small></div>`+arr.map(x=>{const i=k++;return `<div class="rr ${i<r.nh?'holo':i<r.nh+r.ns?'silver':'bronze'}" data-rid="${esc(x.id)}"><span class="rn">${i+1}</span><i class="rc" style="background:${cvBg(x)}"></i><b>${esc(x.title)}</b><span class="rs">${fmt(sc(x))}</span><span class="rh" aria-label="拖曳">≡</span></div>`}).join('')).join('')}</div>`);
+<div class="rkl" id="rkl">${B.map((arr,bi)=>`<div class="rbh" data-band="${bi}">${BANDS[bi][0]} ${BANDS[bi][1]}<small>${BANDS[bi][2]}–${BANDS[bi][3]} 分 · ${arr.length} 部</small></div>`+arr.map(x=>{const i=k++;return `<div class="rr ${i<r.nt?'top':i<r.nt+r.nh?'holo':i<r.nt+r.nh+r.ns?'silver':'bronze'}" data-rid="${esc(x.id)}"><span class="rn">${i+1}</span><i class="rc" style="background:${cvBg(x)}"></i><b>${esc(x.title)}</b><span class="rs">${fmt(sc(x))}</span><span class="rh" aria-label="拖曳">≡</span></div>`}).join('')).join('')}</div>`);
 }
 let RD=null;
 $('pan').addEventListener('pointerdown',e=>{const h=e.target.closest('.rh');if(!h)return;e.preventDefault();const row=h.closest('.rr'),kids=[...$('rkl').children],others=kids.filter(x=>x!==row);
@@ -657,7 +675,8 @@ function spPaint(el){
   const f=el.querySelector('.flip');if(!f)return;const C=SP.cache||(SP.cache={}),s=(n,u)=>n.toFixed(1)+u,ey=cl(ang(SP.ry),40),ex=cl(SP.rx,40),mag=Math.min(1,Math.hypot(ex/16,ey/22));
   const w=(o,k,v)=>{const ck=(o===f?'f':'e')+k;if(C[ck]!==v){C[ck]=v;o.style.setProperty(k,v)}};
   w(f,'--rx',s(SP.rx,'deg'));w(f,'--ry',s(SP.ry,'deg'));w(f,'--sc',SP.sc.toFixed(3));
-  const p={'--gl':(.35+mag*.65).toFixed(2),'--ax':s(-ey*.14,'px'),'--ay':s(ex*.14,'px'),'--bp':(ey/22).toFixed(2),'--bq':(ex/16).toFixed(2)};
+  const px=Math.max(0,Math.min(100,50+ey/22*50)),py=Math.max(0,Math.min(100,50-ex/16*50));
+  const p={'--pointer-x':px.toFixed(1)+'%','--pointer-y':py.toFixed(1)+'%','--background-x':(37+px*.26).toFixed(1)+'%','--background-y':(33+py*.34).toFixed(1)+'%','--pointer-from-left':(px/100).toFixed(3),'--pointer-from-top':(py/100).toFixed(3),'--pointer-from-center':Math.min(1,Math.hypot(px-50,py-50)/50).toFixed(3),'--card-opacity':(.55+mag*.45).toFixed(2),'--gl':(.35+mag*.65).toFixed(2),'--ax':s(-ey*.14,'px'),'--ay':s(ex*.14,'px'),'--bp':(ey/22).toFixed(2),'--bq':(ex/16).toFixed(2)};
   for(const k in p)w(el,k,p[k]);
 }
 function spNorm(el){
@@ -665,7 +684,7 @@ function spNorm(el){
   SP.ry-=SP.base;SP.ty-=SP.base;SP.base=0;spPaint(el);
   if(odd&&mcp){const it=items.find(x=>x.id===el.dataset.id);if(it&&!it.id.startsWith('tmp')&&NOTES[it.id]===undefined)loadNote(it)}
 }
-function spClear(el){const f=el.querySelector('.flip');if(f)['--rx','--ry','--sc'].forEach(p=>f.style.removeProperty(p));['--mx','--my','--px','--py','--sx','--sy','--gl','--shx','--shy','--ax','--ay','--bp','--bq'].forEach(p=>el.style.removeProperty(p));el.classList.remove('live','spn');el.classList.add('idle');SP.cache={}}
+function spClear(el){const f=el.querySelector('.flip');if(f)['--rx','--ry','--sc'].forEach(p=>f.style.removeProperty(p));['--mx','--my','--px','--py','--sx','--sy','--gl','--shx','--shy','--ax','--ay','--bp','--bq','--pointer-x','--pointer-y','--background-x','--background-y','--pointer-from-left','--pointer-from-top','--pointer-from-center','--card-opacity'].forEach(p=>el.style.removeProperty(p));el.classList.remove('live','spn');el.classList.add('idle');SP.cache={}}
 function spStep(){
   const el=SP.el;if(!el||!el.isConnected){SP.raf=0;SP.el=null;return}
   const k=SP.k||.1,d=SP.d||.76;
@@ -747,14 +766,14 @@ function list(){
 }
 function chips(){
   let c=[['all','全部'],['s:正在看','正在看'],['s:看完','看完'],['s:想看','想看（未收集）']];
-  if(tab!=='fav')c.push(['fav','推薦']);
+  if(tab!=='fav')c.push(['fav','收藏']);
   if(!c.some(x=>x[0]===filter))filter='all';
   const s=$('flt');s.innerHTML=c.map(([v,l])=>`<option value="${esc(v)}"${v===filter?' selected':''}>${esc(l)}</option>`).join('');s.classList.toggle('on',filter!=='all');
   const so=$('srt');so.value=sort;so.classList.toggle('on',sort!=='def');
 }
 let focusId=null;
 function render(){
-  $('ttl').textContent=tab==='fav'?'推薦':KINDS[tab].n;
+  $('ttl').textContent=tab==='fav'?'收藏':KINDS[tab].n;
   [...$('nav').children].forEach(b=>b.setAttribute('aria-current',b.dataset.t===tab?'page':'false'));
   chips();
   const prev=L[ci()],prevId=focusId||(prev&&prev.id);focusId=null;
@@ -763,23 +782,23 @@ function render(){
   if(ni<0)ni=Math.min(IDX[tab+'|'+filter]||0,Math.max(0,L.length-1));
   pos=ni;const sig=[tab,filter,sort].concat(L.map(i=>[i.id,i.rate,i.score,rar(i)[0],i.status,i.fav?1:0,i.title,i.year,i.author,i.wy].join('~'))).join('|');
   if(sig!==lastSig||!NODES.size){lastSig=sig;rebuild()}else layout(false);dealing=false;setTimeout(()=>NODES.forEach(e=>e.classList.remove('deal')),1200);info();scrub();glow();
-  $('empty').innerHTML=loading?'<div class="ld"><i></i></div>':L.length?'':`<div class="empty">${tab==='fav'?'還沒有推薦的作品。打開一張卡，按愛心推薦。':'這裡還沒有作品，按右上角的 ＋ 新增。'}</div>`;
+  $('empty').innerHTML=loading?'<div class="ld"><i></i></div>':L.length?'':`<div class="empty">${tab==='fav'?'還沒有收藏的作品。看完的作品按愛心就能收藏。':'這裡還沒有作品，按右上角的 ＋ 新增。'}</div>`;
 }
-function toggleFav(it){const o=it.fav;it.fav=!o;write(it,{Favorite:it.fav},()=>it.fav=o,it.fav?'已加入推薦':'已取消推薦')}
+function toggleFav(it){if(!it.fav&&!done(it))return toast('看完後才能收藏');const o=it.fav;it.fav=!o;write(it,{Favorite:it.fav},()=>it.fav=o,it.fav?'已收藏，升級為收藏卡':'已取消收藏')}
 function overview(){
   cur=null;
   const base=tab==='fav'?items.filter(i=>i.fav):items.filter(i=>i.kind===tab);
   const cnt=s=>base.filter(i=>KINDS[i.kind].stL[i.status]===s).length;
-  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">總覽</h2><p class="shs">${esc(tab==='fav'?'推薦':KINDS[tab].n)}${filter!=='all'?'（篩選中）':''}共 ${L.length} 張卡，點一張就跳過去。</p>
-<div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${base.filter(i=>i.fav).length}</b><span>推薦</span></div></div>
+  open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button><h2 class="sh">總覽</h2><p class="shs">${esc(tab==='fav'?'收藏':KINDS[tab].n)}${filter!=='all'?'（篩選中）':''}共 ${L.length} 張卡，點一張就跳過去。</p>
+<div class="ostats"><div><b>${cnt('看完')}</b><span>看完</span></div><div><b>${cnt('正在看')}</b><span>正在看</span></div><div><b>${cnt('想看')}</b><span>想看</span></div><div><b>${base.filter(i=>i.fav).length}</b><span>收藏</span></div></div>
 ${tab!=='fav'?'<button class="btn2 rkbtn" data-a="rank">🏆 排行榜（拖曳調整順序）</button>':''}
-<div class="leg"><span><i style="background:linear-gradient(140deg,#ffd6ef,#c8ecff)"></i>傳說 · 前 10%</span><span><i style="background:#c9d1da"></i>稀有 · 前 30%</span><span><i style="background:linear-gradient(135deg,#a8977a,#f4ecdc,#a8977a)"></i>推薦 · 香檳金框</span><span><i style="background:#b07a55"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
-<div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}${it.fav?' lpick':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
+<div class="leg"><span><i class="lg coll"></i>收藏 · 看完＋愛心</span><span><i class="lg top"></i>頂級 · 第 1 名</span><span><i class="lg holo"></i>傳說 · 前 10%</span><span><i class="lg silver"></i>稀有 · 前 30%</span><span><i class="lg bronze"></i>普通</span><span><i style="border:1px dashed #8C98AE"></i>未收集 · 想看</span></div>
+<div class="grid og">${L.map((it,i)=>`<button class="it ${rar(it)[0]}${want(it)?' un':''}" data-go="${i}" data-id="${esc(it.id)}">${cover(it)}<p>${esc(it.title)}</p></button>`).join('')}</div>`);
 }
 
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2600)}
 
-// 改了推薦／狀態後，作品可能不再屬於目前的分類或篩選（例如在「推薦」取消推薦）：這時重排清單、焦點移到下一張
+// 改了收藏／狀態後，作品可能不再屬於目前的分類或篩選（例如在「收藏」取消收藏）：這時重排清單、焦點移到下一張
 function relist(it){const was=L.includes(it),now=list().includes(it);if(was===now)return false;
   if(was){const i=L.indexOf(it),nb=L[i+1]||L[i-1];focusId=nb?nb.id:null}else focusId=it.id;render();return true}
 async function write(it,props,undo,label){
@@ -798,9 +817,9 @@ function detail(it,from){
   const meta=[k.n,it.author,...yrs(it)].filter(Boolean).join(' · ');
   const busy=finding===it.id;
   open(`<button class="ib x" data-a="close" aria-label="關閉">✕</button>
-<div class="dtop"><button class="mc ${r}${u?' un':''}${it.fav?' lpick':''}" data-a="zoom" aria-label="放大檢視卡片"><div class="mci"><div class="art" style="background:${artBg(it)}">${artInner(it)}</div></div></button>
+<div class="dtop"><button class="mc ${r}${u?' un':''}" data-a="zoom" aria-label="放大檢視卡片"><div class="mci"><div class="art" style="background:${artBg(it)}">${artInner(it)}</div></div></button>
 <div class="dinfo"><small>${LAT[it.kind]}</small><h2>${esc(it.title)}</h2><div class="meta">${esc(meta)}</div><span class="rb ${r}">${u?'未收集':rl+'卡'}</span><div class="meta zh">點左邊的卡片可以放大把玩</div>${IMGERR[it.id]?`<div class="meta">封面無法載入（${esc(IMGERR[it.id])}）</div>`:''}</div></div>
-<button class="fav" data-a="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已推薦':'推薦這張卡'}</button>
+<button class="fav" data-a="fav" aria-pressed="${it.fav}">${ICH}${it.fav?'已收藏':done(it)?'收藏這張卡':'看完後才能收藏'}</button>
 <div class="row"><span>收藏狀態<em>「想看」的卡算未收集</em></span><div class="seg">${k.st.map(s=>`<button data-a="st" data-v="${esc(s)}" aria-pressed="${s===it.status}">${esc(k.stL[s])}</button>`).join('')}</div></div>
 <div class="row"><span>我的評分<em>同一類前 10% 是傳說卡（最多 5 張），接下來 20% 是稀有卡</em></span><button class="btn2" data-a="rate">${sc(it)!=null&&!u?`${fmt(sc(it))} 分 · ${esc(rkTxt(it))} · 重新評分`:'開始評分'}</button></div>
 <div class="row nrow"><span>心得</span><div class="nt" id="nt">${NOTES[it.id]!==undefined?NOTES[it.id]||'<p class="nt0">還沒有心得。</p>':'<p class="nt0">載入中…</p>'}</div>
@@ -1235,19 +1254,88 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .rkl .insb{box-shadow:0 -3px 0 #fff}.rkl .insa{box-shadow:0 3px 0 #fff}
 .dub{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rh{display:grid;place-items:center;height:100%;font-size:20px;color:rgba(255,255,255,.55);touch-action:none;cursor:grab}
-/* 推薦卡（克制版）：低飽和香檳金細框＋內側髮絲線＋落款；唯一的動態是滑到中間時光澤掃過一次 */
-.tc.lpick .front{padding:3px;background:linear-gradient(135deg,#7d6f57,#d9cbb0 28%,#f4ecdc 42%,#a8977a 62%,#e8dcc4 80%,#7d6f57)}
-.tc.lpick .front .in{border-radius:19px;box-shadow:inset 0 0 0 .5px rgba(244,236,220,.55)}
-.tc.lpick .front .in::after{content:"";position:absolute;z-index:5;inset:6px;border-radius:14px;border:.5px solid rgba(244,236,220,.4);pointer-events:none}
-.tc.lpick .lpsh{position:absolute;z-index:3;left:0;right:0;bottom:0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.42));pointer-events:none}
-.tc.lpick .lpm{position:absolute;z-index:4;left:16px;bottom:15px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
-.tc.lpick .lpm b{font:italic 400 23px/1 "Didot","Bodoni 72","Bodoni MT",serif;letter-spacing:.06em;color:#f1e6cf}
-.tc.lpick .lpm i{font:500 7.5px/1 -apple-system,system-ui,sans-serif;letter-spacing:.34em;color:rgba(241,230,207,.82);font-style:normal;border-top:.5px solid rgba(241,230,207,.55);padding-top:4px}
-.tc.lpick .lpsn{position:absolute;z-index:5;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 38%,rgba(255,250,235,.14) 47%,rgba(255,250,235,.26) 50%,rgba(255,250,235,.14) 53%,transparent 62%) no-repeat;background-size:250% 100%;background-position:150% 0;opacity:0}
-.tc.lpick.center .lpsn{animation:lpSheen 1.8s cubic-bezier(.4,0,.2,1) .25s both}
-@keyframes lpSheen{0%{opacity:1;background-position:150% 0}100%{opacity:1;background-position:-50% 0}}
-@media (prefers-reduced-motion:reduce){.tc.lpick.center .lpsn{animation:none}}
-.og .it.lpick .cv,.mc.lpick .mci{box-shadow:0 0 0 1.5px #d9cbb0,0 6px 16px rgba(0,0,0,.35)!important}
+/* ===== 卡片等級工藝（照寶可夢 TCG：越稀有 → 閃的範圍越大、工藝越精）=====
+   收藏＝金卡（金框＋金色閃粉＋蝕刻細紋，保留海報原色）／頂級＝彩虹閃粉／傳說＝滿版虹彩閃粉／稀有＝反閃（只閃外圈）／普通＝不閃
+   閃粉：兩層紋理反向位移（角度一變就閃爍）× 等級顏色，用 screen 疊（只加亮、不吃海報明暗）；光帶遮罩讓箔只在光照到的那一帶浮現 */
+.coll{--metal:linear-gradient(140deg,#7a5a22,#e9c97e 22%,#fff4cf 38%,#b98a35 56%,#f3dc9c 74%,#6e5020);--fxc:linear-gradient(120deg,#b8862a,#fff0b8 35%,#e2b04a 60%,#fff6d8 85%)}
+.top{--metal:linear-gradient(140deg,#ff9ac1,#ffe39a 20%,#a8ffd9 40%,#9ad6ff 60%,#d3a8ff 80%,#ff9ac1);--fxc:linear-gradient(115deg,#ff5f9e,#ffcf5a 20%,#5affb5 40%,#5ac2ff 60%,#b77bff 80%,#ff5f9e)}
+.holo{--metal:linear-gradient(140deg,#9aa3ad,#f3e1ee 22%,#eef2f5 40%,#dcebf6 58%,#f5eedc 76%,#8a929c);--fxc:linear-gradient(115deg,#cfd9ff,#ffd9ec 25%,#d7fff0 50%,#fff2cf 75%,#e2d4ff)}
+.silver{--metal:linear-gradient(140deg,#5d646d,#c9ced4 30%,#f1f3f5 48%,#8d949c 70%,#dfe3e7);--fxc:linear-gradient(120deg,#9aa6b8,#ffffff 50%,#a7b3c6)}
+.coll .front,.top .front,.holo .front,.silver .front{padding:3px;background:var(--metal)}
+.coll .front .in,.top .front .in,.holo .front .in,.silver .front .in{border-radius:19px}
+.coll .front .in::after{content:"";position:absolute;z-index:5;inset:6px;border-radius:14px;border:.5px solid rgba(255,236,190,.55);pointer-events:none}
+/* ===== 閃卡層（結構照 pokemon-cards-css：.ah＝shine（color-dodge＋濾鏡），::before／::after 疊層，.ag＝glare）
+   我們的海報沒有逐張遮罩，所以都用它的「無遮罩」版本：稀有＝reverse holo、傳說＝full art（ultra rare）、頂級＝rainbow、收藏＝secret rare（gold）
+   指標變數由 spPaint 寫入：--pointer-x/y（0–100%）、--background-x/y（37–63%／33–67%）、--pointer-from-left/top/center（0–1）、--card-opacity */
+.tc{--pointer-x:50%;--pointer-y:50%;--background-x:50%;--background-y:50%;--pointer-from-left:.5;--pointer-from-top:.5;--pointer-from-center:0;--card-opacity:.55;
+  --sp1:hsl(2,100%,73%);--sp2:hsl(53,100%,69%);--sp3:hsl(93,100%,69%);--sp4:hsl(176,100%,76%);--sp5:hsl(228,100%,74%);--sp6:hsl(283,100%,73%);--gsz:25%}
+.ah{background-size:cover;background-position:center;mix-blend-mode:color-dodge;opacity:var(--card-opacity);filter:brightness(.85) contrast(2.75) saturate(.65)}
+.ah::before,.ah::after{content:"";position:absolute;inset:0;border-radius:inherit}
+/* 基本反光（所有等級）*/
+.ag{background-image:radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsla(0,0%,100%,.8) 10%,hsla(0,0%,100%,.65) 20%,hsla(0,0%,0%,.5) 90%);mix-blend-mode:overlay;opacity:calc(var(--card-opacity) * .6)}
+.bronze .ah{display:none}
+.bronze .ag{opacity:calc(var(--card-opacity) * .35)}
+
+/* ★ 稀有＝reverse holo：只有外框區閃，海報主體不閃（原作用 clip-path 反向裁切，這裡用外圈遮罩）*/
+.silver .ah{background-image:radial-gradient(circle at var(--pointer-x) var(--pointer-y),#fff 5%,#000 50%,#fff 80%),linear-gradient(-45deg,#000 15%,#fff,#000 85%),var(--glitter);
+  background-blend-mode:soft-light,difference;background-size:120% 120%,200% 200%,var(--gsz) auto;
+  background-position:center,calc(100% * var(--pointer-from-left)) calc(100% * var(--pointer-from-top)),center;
+  filter:brightness(.8) contrast(1.5) saturate(1);opacity:calc(1.5 * var(--card-opacity) - var(--pointer-from-center) * .4);
+  -webkit-mask-image:radial-gradient(ellipse 60% 64% at 50% 47%,transparent 62%,#000 78%);mask-image:radial-gradient(ellipse 60% 64% at 50% 47%,transparent 62%,#000 78%)}
+.silver .ag{background-image:radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsla(0,0%,100%,.8) 10%,hsla(0,0%,100%,.5) 20%,hsla(0,0%,0%,.75) 90%);filter:brightness(.7) contrast(1.5);opacity:calc(var(--card-opacity) * .7)}
+
+/* ★★ 傳說＝full art（ultra rare）無遮罩版：幻影波紋 × 太陽柱彩虹 × 斜向金屬條 × 指標暗角 */
+.holo .ah,.holo .ah::after{--space:5%;--angle:133deg;
+  background-image:var(--illusion),
+    repeating-linear-gradient(0deg,var(--sp1) calc(var(--space)*1),var(--sp2) calc(var(--space)*2),var(--sp3) calc(var(--space)*3),var(--sp4) calc(var(--space)*4),var(--sp5) calc(var(--space)*5),var(--sp6) calc(var(--space)*6),var(--sp1) calc(var(--space)*7)),
+    repeating-linear-gradient(var(--angle),#0e152e 0%,hsl(180,10%,60%) 3.8%,hsl(180,29%,66%) 4.5%,hsl(180,10%,60%) 5.2%,#0e152e 10%,#0e152e 12%),
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsla(0,0%,0%,.1) 12%,hsla(0,0%,0%,.15) 20%,hsla(0,0%,0%,.25) 120%);
+  background-position:center,0% var(--background-y),calc(var(--background-x) + var(--background-y) * .2) var(--background-y),var(--background-x) var(--background-y);
+  background-blend-mode:exclusion,hue,hard-light;background-size:33%,200% 700%,300% 100%,200% 100%;
+  filter:brightness(calc(var(--pointer-from-center) * .3 + .35)) contrast(2) saturate(1.5)}
+.holo .ah::before{display:none}
+.holo .ah::after{--sp1:hsl(283,100%,73%);--sp2:hsl(2,100%,73%);--sp3:hsl(53,100%,69%);--sp4:hsl(93,100%,69%);--sp5:hsl(176,100%,76%);--sp6:hsl(228,100%,74%);
+  background-position:center,0% var(--background-y),calc((var(--background-x) + var(--background-y) * .2) * -1) calc(var(--background-y) * -1),var(--background-x) var(--background-y);
+  background-size:33%,200% 400%,195% 100%,200% 100%;filter:brightness(calc(var(--pointer-from-center) * .5 + .8)) contrast(1.6) saturate(1.4);mix-blend-mode:exclusion}
+.holo .ag{background-image:radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsl(0,0%,75%) 5%,hsl(200,5%,35%) 60%,hsl(320,40%,10%) 150%);background-size:120% 150%;background-position:center;mix-blend-mode:hard-light;opacity:calc(var(--card-opacity) * .75)}
+
+/* ★★★ 頂級＝rainbow（secret holo）：閃粉 × 彩虹斜帶，::after 再疊一層 color-dodge 彩虹，::before 幻影紋 darken */
+.top{--r1:hsl(0,57%,37%);--r2:hsl(40,53%,39%);--r3:hsl(90,60%,35%);--r4:hsl(180,60%,35%);--r5:hsl(180,60%,35%);--r6:hsl(210,57%,39%);--r7:hsl(280,55%,31%);
+  --rb:var(--r1),var(--r2),var(--r3),var(--r4),var(--r5),var(--r6),var(--r7),var(--r1),var(--r2),var(--r3),var(--r4),var(--r5),var(--r6),var(--r7),var(--r1),var(--r2),var(--r3),var(--r4),var(--r5),var(--r6),var(--r7),var(--r1)}
+.top .ah{background-image:linear-gradient(-45deg,var(--r1),var(--r5)),var(--glitter),linear-gradient(-30deg,var(--rb));background-blend-mode:luminosity,soft-light;
+  background-size:200% 200%,var(--gsz) auto,400% 400%;
+  background-position:calc(25% + 50% * var(--pointer-from-left)) calc(25% + 50% * var(--pointer-from-top)),center,calc(25% + var(--pointer-x) / 2) calc(25% + var(--pointer-y) / 2);
+  filter:brightness(calc(var(--pointer-from-center) * .25 + .85)) contrast(2.2) saturate(1.1)}
+.top .ah::after{background-image:var(--glitter),linear-gradient(-60deg,var(--rb));background-blend-mode:soft-light;background-size:var(--gsz) auto,400% 400%;background-position:center,var(--pointer-x) var(--pointer-y);
+  filter:brightness(calc(var(--pointer-from-center) * .3 + .75)) contrast(2) saturate(1.3);mix-blend-mode:color-dodge}
+.top .ah::before{background-image:var(--illusion);background-size:33%;background-position:center;filter:brightness(2.5) contrast(1);opacity:calc((var(--pointer-from-center) + .4) * .6);mix-blend-mode:darken}
+.top .ag{background-image:radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsl(0,0%,80%),hsla(187,10%,85%,.25) 30%,hsl(197,6%,25%) 120%);filter:brightness(.9) contrast(1.75);opacity:calc(var(--pointer-from-center) * .7 + .15);mix-blend-mode:hard-light}
+
+/* ♥ 收藏＝secret rare（gold）：雙層閃粉＋圓錐彩虹＋指標暗角；::before 幾何紋＋金色 lighten；::after 閃粉 overlay 跟著角度位移 */
+.coll .ah{--shift:1px;background-image:var(--glitter),var(--glitter),conic-gradient(var(--sp4),var(--sp5),var(--sp6),var(--sp1),var(--sp4)),radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsla(150,0%,0%,.98) 10%,hsla(0,0%,95%,.15) 90%);
+  background-size:var(--gsz) auto,var(--gsz) auto,cover,cover;background-position:45% 45%,55% 55%,center,center;background-blend-mode:soft-light,hard-light,overlay;
+  filter:brightness(calc(var(--pointer-from-center) * .25 + .5)) contrast(1.4) saturate(1.8)}
+.coll .ah::before{background-image:var(--geometric),linear-gradient(45deg,hsl(46,95%,50%),hsl(52,100%,69%)),radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsla(10,20%,90%,.95) 10%,hsl(0,0%,0%) 70%);
+  background-size:33%,cover,cover;background-position:center;background-blend-mode:hard-light,multiply;mix-blend-mode:lighten;filter:brightness(1.25) contrast(1.25) saturate(.35);opacity:.8}
+.coll .ah::after{background-image:var(--glitter);background-size:var(--gsz) auto;
+  background-position:calc(50% - var(--shift) * 2 * var(--pointer-from-left) + var(--shift)) calc(50% - var(--shift) * 2 * var(--pointer-from-top) + var(--shift));
+  filter:brightness(calc(var(--pointer-from-center) * .6 + .6)) contrast(1.5);mix-blend-mode:overlay}
+.coll .ag{background-image:radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),hsla(45,8%,80%,.3) 0%,hsl(22,15%,12%) 180%);filter:brightness(1.3) contrast(1.5);mix-blend-mode:hard-light;opacity:calc(var(--card-opacity) * .8)}
+
+.sym{position:absolute;z-index:6;left:12px;bottom:10px;font-size:11px;line-height:1;letter-spacing:1.5px;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9));pointer-events:none}
+.coll .sym{color:#f6dc8e;font-size:13px}
+.top .sym{background:linear-gradient(90deg,#ff8fbf,#ffe08a,#8affd0,#8ad3ff,#c9a0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tc.coll .lpm{position:absolute;z-index:6;right:14px;bottom:12px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-shadow:0 1px 6px rgba(0,0,0,.6);pointer-events:none}
+.tc.coll .lpm b{font:italic 400 21px/1 "Didot","Bodoni 72","Bodoni MT",serif;letter-spacing:.06em;color:#f6e7c1}
+.tc.coll .lpm i{font:500 6.5px/1 -apple-system,system-ui,sans-serif;letter-spacing:.32em;color:rgba(246,231,193,.85);font-style:normal;border-top:.5px solid rgba(246,231,193,.55);padding-top:4px}
+.og .it.coll .cv,.mc.coll .mci{box-shadow:0 0 0 2px #e2bd6a,0 6px 16px rgba(0,0,0,.35)!important}
+.og .it.top .cv{box-shadow:0 0 0 2px #ffd6ec,0 0 12px rgba(160,220,255,.5),0 6px 16px rgba(0,0,0,.35)!important}
+.leg .lg{background:var(--metal)}.leg .lg.bronze{background:#6b6f78}
+.ih .rk.coll,.brk.coll,.rb.coll{background:linear-gradient(120deg,#c9962e,#fff1bd,#c9962e)!important;color:#3d2a06!important}
+.ih .rk.top,.brk.top,.rb.top{background:linear-gradient(120deg,#ffb3d1,#ffe9a8,#b6ffe0,#b3e1ff)!important;color:#222!important}
+.coll .brk{background:linear-gradient(120deg,#c9962e,#fff1bd,#c9962e);color:#3d2a06}.top .brk{background:linear-gradient(120deg,#ffb3d1,#ffe9a8,#b6ffe0,#b3e1ff);color:#222}
+.rr.top{background:linear-gradient(120deg,rgba(255,150,200,.3),rgba(255,230,150,.3),rgba(150,255,210,.3),rgba(150,210,255,.3))}
+.hfav.off{opacity:.35}
 @keyframes lvup{0%{filter:brightness(1)}20%{filter:brightness(1.9) saturate(1.4)}100%{filter:brightness(1)}}
 .tc.lvup .flip{animation:lvup 1.4s ease-out}
 </style>
